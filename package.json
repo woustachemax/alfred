@@ -1,13 +1,21 @@
 {
-  "name": "claude-code-telegram-bot",
+  "name": "alfred",
   "version": "1.0.0",
   "private": true,
-  "main": "bot.js",
+  "main": "src/main.js",
   "scripts": {
-    "start": "node bot.js"
+    "start": "node src/main.js"
   },
   "dependencies": {
+    "@whiskeysockets/baileys": "^7.2.0",
     "dotenv": "^16.4.5",
-    "node-telegram-bot-api": "^0.66.0"
+    "exceljs": "^4.4.0",
+    "node-telegram-bot-api": "^0.66.0",
+    "pino": "^10.4.0",
+    "qrcode": "^1.5.4"
+  },
+  "description": "A private AI assistant for WhatsApp and Telegram that runs on your own computer with a local model.",
+  "engines": {
+    "node": ">=20"
   }
 }

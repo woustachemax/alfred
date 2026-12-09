@@ -1,82 +1,71 @@
-# Alfred — shared Telegram bot for Claude Code
+# Alfred
 
-One bot, your Claude Code subscription, a Telegram group your team is in. It scans your
-code directory itself, so adding a new project means cloning it there, nothing else.
+A private AI assistant that lives in your **WhatsApp** and **Telegram** and runs entirely on
+your own computer.
 
-## Setup
+Add Alfred to your office group. When someone posts the day's UPI payments, as a list or as
+screenshots, say *"Alfred, add these to the payments sheet"* and they land in your Excel file.
+Later ask *"Alfred, how much did we pay Sita Traders this month?"* and you get the exact figure.
 
-1. **Create the bot** via @BotFather, get the token.
-2. **Add the bot to your team's Telegram group.**
-3. On the server:
-   ```
-   npm install
-   cp .env.example .env
-   ```
-   - `TELEGRAM_BOT_TOKEN` — from BotFather
-   - `CODE_DIRS` — one or more base folders, comma-separated (e.g.
-     `/home/ubuntu/code,/home/ubuntu/priyanka-code`). Every subfolder with a `.git`
-     inside, in any of them, becomes reachable as `/fix <foldername> ...` — nothing
-     has to live in any one person's folder for someone else to reach it. If two
-     folders have a same-named subfolder, the first one listed wins and the bot
-     logs a warning.
-   - `ALLOWED_CHAT_IDS` — the group's chat ID (send any message in the group, hit
-     `https://api.telegram.org/bot<token>/getUpdates`, read the group's `chat.id`;
-     it'll be negative)
-   - `OWNER_IDS` — comma-separated Telegram user IDs of everyone with owner-level
-     trust (you, and anyone else you trust the same way). DM the bot once from each
-     account, check the same URL, read `from.id`
-4. **Handle exceptions in `repos.json`** — only needed for the odd case:
-   ```json
-   {
-     "acme-freelance": { "ownerOnly": true },
-     "scratch-repo": false,
-     "other-project": { "path": "/some/path/outside/CODE_DIRS" }
-   }
-   ```
-   Everything else across every folder in `CODE_DIRS` is open to the whole group
-   automatically.
-5. **Log in as yourself, once:** `claude` → `/login` on the server, and `gh auth login`.
-   This is what keeps everything on your subscription, even with more than one person
-   at owner level — there's only ever this one login on the server, so nobody else's
-   account gets pulled in no matter how many people you trust as owners.
-6. **Run it, keep it running:**
-   ```
-   pm2 start bot.js --name alfred
-   pm2 save && pm2 startup
-   ```
+- **Fully local.** The AI model runs on your computer through [Ollama](https://ollama.com).
+  Your messages, screenshots and spreadsheets never go to OpenAI, Anthropic, Google or us.
+- **Only one folder.** Alfred can read and write files only in the folder you pick.
+- **No setup files.** Everything is done from a page in your browser.
 
-## Getting these files onto the server without hand-typing them
+## Install
 
-Easiest one-time move: download the zip below, then from your own machine:
+1. Install **Ollama** from [ollama.com/download](https://ollama.com/download) and open it once.
+2. **Mac:** double-click **`Start Alfred.command`**. If macOS blocks it, right-click → Open.
+   **Windows / Linux:** install [Node.js](https://nodejs.org), then in this folder run
+   `npm install` and `npm start`.
+3. Your browser opens the Alfred dashboard. Then:
+   - **Brain:** download a model. With 16 GB of RAM, pick `llama3.1:8b`; with 8 GB, pick
+     `qwen2.5:3b`. Also download `qwen2.5vl` if you want Alfred to read screenshots.
+   - **Folder:** pick where your sheets live. The default is `Alfred` in your home folder.
+   - **WhatsApp:** choose a spare number (recommended) or your own, click *Connect*, and scan
+     the QR code from WhatsApp → Settings → Linked devices.
+   - **Telegram:** create a bot with @BotFather, paste the token, then send the pairing code to your bot.
+   - **Try it:** chat with Alfred right in the dashboard.
+
+Keep the window open while you use Alfred. Closing it stops Alfred.
+
+## Using it
+
+| Where | How |
+| --- | --- |
+| WhatsApp, spare number | Allowed people message it like a contact. |
+| WhatsApp, your own number | Use the *Message yourself* chat. Elsewhere, start messages with "Alfred". |
+| Telegram | Message your bot. |
+| Groups | Add Alfred, then **you** send `alfred join` there. People start messages with "Alfred". `alfred leave` turns it off. |
+
+In groups Alfred stays silent until someone calls it by name, @mentions it or replies to it.
+It does read the recent messages before that, so *"Alfred, add the payments above"* works.
+
+Things to try:
+- *"Paid ₹4,500 to Ramesh Kumar today, UPI ref 334455667788. Add it."*
+- A payment screenshot with the caption *"Alfred add this"*
+- *"Alfred, total paid this month, and to whom the most?"*
+- *"Remember that supplier payments go in Suppliers.xlsx"*
+- *"reset"* clears a chat's memory
+
+## How it stays reliable on a small local model
+
+Local models are smaller than cloud ones, so Alfred doesn't rely on the model's arithmetic or its word:
+
+- Totals and "who got the most" are computed by code (the `calculate` tool), never by the model.
+- When rows are added, the confirmed amount comes from what was actually written.
+- If the model claims it saved something but never wrote anything, Alfred tells the person it failed.
+- Reference, UTR, phone and account numbers are stored as text so Excel doesn't mangle them.
+- The dashboard's **What Alfred did** list shows every file change: who asked, in which chat, and what changed.
+
+## Where things are stored
+
+`data/` in this folder holds settings, chat memory, the activity log and the WhatsApp link.
+Delete it to reset Alfred. Your sheets live in the folder you picked. Keep the dashboard
+link private, because anyone with it can change your settings.
+
+## Running it all the time (optional)
 
 ```
-scp alfred-bot.zip youruser@yourserver:~/
-ssh youruser@yourserver
-unzip alfred-bot.zip -d alfred-bot && cd alfred-bot
+npm i -g pm2 && pm2 start src/main.js --name alfred && pm2 save && pm2 startup
 ```
-
-Then `npm install`, fill in `.env`, and run it as in Setup above.
-
-For anything after this first deploy — you'll want to tweak the prompt template, add
-a command, whatever — the normal move is a git repo: push this folder to a private
-GitHub repo once, then on the server it's just `git clone`, and future changes are
-`git pull`. Tell me if you want me to walk through that instead of repeating scp each
-time.
-
-## What teammates can and can't do
-
-- Anyone in the allowed group can run `/fix <repo> <description>` on any repo
-  `CODE_DIR` turns up that isn't `ownerOnly`, and `/repos` to see what's available.
-- They never touch your Claude Code login, an API key, or the server directly.
-- Owner-only repos are invisible to them in `/repos` and refuse their `/fix` outright.
-- Every PR and commit says who asked for it.
-- Nothing lands on `main` without a PR, regardless of who triggered it.
-
-## Notes
-
-- `MAX_TURNS` / `MAX_BUDGET_USD` cap each request, shared across the whole team, not
-  per-person.
-- Jobs run one at a time across everyone, so a burst of requests queues rather than
-  racing on the same git checkout.
-- Cloning a new project into `CODE_DIR` is the entire "onboarding" step for a new repo
-  — no config file to remember to edit unless it needs an exception.

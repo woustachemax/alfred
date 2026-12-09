@@ -1,0 +1,274 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Alfred</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2032%2032%22%3E%3Crect%20width%3D%2232%22%20height%3D%2232%22%20rx%3D%229%22%20fill%3D%22%23191917%22/%3E%3Cpath%20d%3D%22M8%209.6c1.9-2.3%204.9-3.5%208-3.5s6.1%201.2%208%203.5c-2.2-.9-4.9-1.3-8-1.3s-5.8.4-8%201.3z%22%20fill%3D%22%23fbfaf7%22%20opacity%3D%22.9%22/%3E%3Cpath%20d%3D%22M16%2013.4c-1.1-1.5-3.2-1.9-4.8-1-1.3.7-2.5.4-3.1-.4.1%202.2%201.9%203.7%204.1%203.5%201.6-.1%202.9-.9%203.8-1.8.9.9%202.2%201.7%203.8%201.8%202.2.2%204-1.3%204.1-3.5-.6.8-1.8%201.1-3.1.4-1.6-.9-3.7-.5-4.8%201z%22%20fill%3D%22%23fbfaf7%22/%3E%3Cpath%20d%3D%22M9.6%2019.2%2015%2021.6l-5.4%202.4c-.6.3-1.3-.2-1.3-.9v-3c0-.7.7-1.2%201.3-.9zM22.4%2019.2%2017%2021.6l5.4%202.4c.6.3%201.3-.2%201.3-.9v-3c0-.7-.7-1.2-1.3-.9z%22%20fill%3D%22%23fbfaf7%22/%3E%3Crect%20x%3D%2214.3%22%20y%3D%2220.2%22%20width%3D%223.4%22%20height%3D%222.8%22%20rx%3D%221%22%20fill%3D%22%23e2b33c%22/%3E%3C/svg%3E">
+<style>
+  :root { --bg:#f6f5f1; --card:#fff; --ink:#191919; --muted:#6b6b6b; --line:#e7e5df; --accent:#191919; --ok:#15803d; --warn:#b45309; --bad:#b91c1c; --bubble:#f0efe9; }
+  @media (prefers-color-scheme: dark) { :root { --bg:#121212; --card:#1b1b1b; --ink:#ededed; --muted:#9a9a9a; --line:#2b2b2b; --accent:#ededed; --bubble:#262626; } }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--bg); color:var(--ink); font:15px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif; }
+  main { max-width:880px; margin:0 auto; padding:32px 20px 80px; }
+  h1 { font-size:28px; margin:0 0 4px; letter-spacing:-.01em; }
+  h2 { font-size:17px; margin:0 0 4px; display:flex; gap:10px; align-items:center; }
+  .step { width:24px; height:24px; border-radius:50%; display:inline-grid; place-items:center; font-size:13px; background:var(--bubble); color:var(--muted); flex:none; }
+  .step.done { background:var(--ok); color:#fff; }
+  .sub { color:var(--muted); margin:0 0 24px; }
+  section { background:var(--card); border:1px solid var(--line); border-radius:14px; padding:20px; margin-bottom:14px; }
+  .hint { color:var(--muted); margin:0 0 14px; font-size:14px; }
+  label.f { display:block; font-size:13px; color:var(--muted); margin:12px 0 4px; }
+  input[type=text], input[type=password], textarea, select {
+    width:100%; padding:9px 10px; border:1px solid var(--line); border-radius:8px; background:var(--bg); color:var(--ink); font:inherit; }
+  textarea { min-height:64px; resize:vertical; }
+  button { font:inherit; padding:8px 14px; border-radius:8px; border:1px solid var(--line); background:var(--card); color:var(--ink); cursor:pointer; }
+  button.primary { background:var(--accent); color:var(--bg); border-color:var(--accent); }
+  button.link { border:0; background:none; color:var(--muted); padding:0 4px; text-decoration:underline; }
+  button:disabled { opacity:.5; cursor:default; }
+  .row { display:flex; gap:8px; align-items:center; flex-wrap:wrap; }
+  .row > input, .row > select { flex:1; min-width:160px; }
+  .dot { width:9px; height:9px; border-radius:50%; display:inline-block; flex:none; }
+  .ok { background:var(--ok); } .warn { background:var(--warn); } .bad { background:var(--bad); } .off { background:var(--line); }
+  code, pre { font:13px ui-monospace,SFMono-Regular,Menlo,monospace; }
+  pre { background:var(--bg); border:1px solid var(--line); border-radius:8px; padding:10px; white-space:pre-wrap; margin:6px 0; }
+  .models { display:grid; gap:8px; }
+  .model { display:flex; gap:10px; align-items:center; border:1px solid var(--line); border-radius:10px; padding:10px 12px; }
+  .model .grow { flex:1; }
+  .bar { height:4px; background:var(--line); border-radius:4px; overflow:hidden; margin-top:6px; }
+  .bar > div { height:100%; background:var(--ok); }
+  .tabs { display:flex; gap:6px; margin-bottom:14px; }
+  .tabs button.on { background:var(--accent); color:var(--bg); border-color:var(--accent); }
+  .muted { color:var(--muted); font-size:13px; }
+  .qr { background:#fff; padding:10px; border-radius:10px; width:230px; display:block; }
+  .chat { display:flex; flex-direction:column; gap:8px; max-height:380px; overflow:auto; padding:4px 0 10px; }
+  .msg { padding:8px 12px; border-radius:12px; max-width:80%; white-space:pre-wrap; }
+  .msg.me { align-self:flex-end; background:var(--accent); color:var(--bg); }
+  .msg.bot { align-self:flex-start; background:var(--bubble); }
+  .list { border-top:1px solid var(--line); }
+  .list > div { display:flex; gap:10px; padding:8px 0; border-bottom:1px solid var(--line); align-items:baseline; }
+  .list .when { color:var(--muted); font-size:12px; white-space:nowrap; width:120px; flex:none; }
+  .chip { display:inline-block; font-size:12px; padding:2px 9px; border-radius:20px; border:1px solid var(--line); color:var(--muted); }
+  .radio { display:flex; gap:10px; align-items:flex-start; border:1px solid var(--line); border-radius:10px; padding:10px 12px; margin-top:8px; cursor:pointer; }
+  .radio.on { border-color:var(--accent); }
+  #toast { position:fixed; bottom:20px; left:50%; transform:translateX(-50%); background:var(--accent); color:var(--bg); padding:8px 16px; border-radius:8px; display:none; }
+  .gate { text-align:center; padding:80px 20px; }
+</style>
+</head>
+<body>
+<main id="app"><p class="muted">Loading…</p></main>
+<div id="toast"></div>
+
+<script>
+const fromHash = (location.hash.match(/token=([^&]+)/) || [])[1];
+if (fromHash) { localStorage.setItem('alfredToken', fromHash); history.replaceState(null, '', location.pathname); }
+const TOKEN = localStorage.getItem('alfredToken');
+
+let S = null, tab = 'whatsapp', pairCode = null, chatLog = [], sending = false, pendingImage = null;
+const app = document.getElementById('app');
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[c]));
+const toast = t => { const el = document.getElementById('toast'); el.textContent = t; el.style.display = 'block'; clearTimeout(toast.t); toast.t = setTimeout(() => el.style.display = 'none', 2400); };
+const gb = b => (b / 1e9).toFixed(1) + ' GB';
+const val = id => (document.getElementById(id)?.value || '').trim();
+const lines = id => val(id).split(/[\n,]+/).map(s => s.trim()).filter(Boolean);
+
+async function api(method, path, body) {
+  const r = await fetch('/api/admin' + path, { method, headers: { Authorization: 'Bearer ' + TOKEN, 'Content-Type': 'application/json' }, body: body ? JSON.stringify(body) : undefined });
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(j.error || r.status);
+  return j;
+}
+async function refresh() {
+  try { S = await api('GET', '/state'); render(); }
+  catch (e) { app.innerHTML = `<div class="gate"><h1>Alfred</h1><p class="sub">${esc(e.message)}</p></div>`; }
+}
+const save = async patch => { S = await api('POST', '/config', patch); render(true); toast('Saved'); };
+
+function render(reset) {
+  const c = S.config;
+  const kept = {};
+  if (!reset) app.querySelectorAll('input[id], textarea[id]').forEach(el => kept[el.id] = el.value);
+  const focus = document.activeElement?.id;
+  const scrollY = window.scrollY;
+
+  const installed = S.ollama.models.map(m => m.name);
+  const has = n => installed.includes(n) || installed.includes(n + ':latest');
+  const brainOk = S.ollama.ok && has(c.model);
+  const wa = S.channels.whatsapp, tg = S.channels.telegram;
+  const connected = wa.state === 'connected' || tg.state === 'connected';
+
+  app.innerHTML = `
+  <h1 style="display:flex;align-items:center;gap:12px"><svg style="width:34px;height:34px" viewBox="0 0 32 32" aria-hidden="true"><rect x=".5" y=".5" width="31" height="31" rx="8.5" fill="#191917" stroke="rgba(255,255,255,.14)"/><path d="M8 9.6c1.9-2.3 4.9-3.5 8-3.5s6.1 1.2 8 3.5c-2.2-.9-4.9-1.3-8-1.3s-5.8.4-8 1.3z" fill="#fbfaf7" opacity=".9"/><path d="M16 13.4c-1.1-1.5-3.2-1.9-4.8-1-1.3.7-2.5.4-3.1-.4.1 2.2 1.9 3.7 4.1 3.5 1.6-.1 2.9-.9 3.8-1.8.9.9 2.2 1.7 3.8 1.8 2.2.2 4-1.3 4.1-3.5-.6.8-1.8 1.1-3.1.4-1.6-.9-3.7-.5-4.8 1z" fill="#fbfaf7"/><path d="M9.6 19.2 15 21.6l-5.4 2.4c-.6.3-1.3-.2-1.3-.9v-3c0-.7.7-1.2 1.3-.9zM22.4 19.2 17 21.6l5.4 2.4c.6.3 1.3-.2 1.3-.9v-3c0-.7-.7-1.2-1.3-.9z" fill="#fbfaf7"/><rect x="14.3" y="20.2" width="3.4" height="2.8" rx="1" fill="#e2b33c"/></svg>Alfred</h1>
+  <p class="sub">Your private assistant on WhatsApp and Telegram. Add it to a group, send it a list of payments or a screenshot, and it puts them in your Excel sheet. It runs on this computer with a local AI model, so your messages and files never go to anyone's cloud.</p>
+
+  <section>
+    <h2><span class="step ${brainOk ? 'done' : ''}">${brainOk ? '✓' : 1}</span> Alfred's brain</h2>
+    ${!S.ollama.ok ? `
+      <p class="hint">Alfred thinks with <b>Ollama</b>, a free app that runs AI models on your own computer.</p>
+      <p>1. Download and install it from <a href="https://ollama.com/download" target="_blank">ollama.com/download</a><br>2. Open the Ollama app once.<br>3. Come back here and click <i>Check again</i>.</p>
+      <button class="primary" onclick="refresh()">Check again</button>` : `
+      <p class="hint">Pick a model. Bigger ones are smarter, smaller ones are faster. Downloads happen once.</p>
+      <div class="models">
+        ${S.recommended.map(m => {
+          const p = S.pulls[m.name];
+          const isChat = m.use === 'chat';
+          const active = isChat ? c.model === m.name : c.visionModel === m.name;
+          return `<div class="model">
+            <div class="grow"><b>${esc(m.name)}</b> <span class="chip">${isChat ? 'chat' : 'reads images'}</span> <span class="muted">${m.size}</span><div class="muted">${esc(m.note)}</div>
+              ${p && p.state === 'downloading' ? `<div class="bar"><div style="width:${p.percent}%"></div></div><div class="muted">Downloading… ${p.percent}%</div>` : ''}
+              ${p && p.state === 'error' ? `<div class="muted" style="color:var(--bad)">${esc(p.detail)}</div>` : ''}</div>
+            ${has(m.name)
+              ? (active ? '<span class="chip" style="color:var(--ok);border-color:var(--ok)">In use</span>'
+                        : `<button onclick="save({${isChat ? 'model' : 'visionModel'}:'${m.name}'})">Use this</button>`)
+              : `<button onclick="pull('${m.name}')" ${p && p.state === 'downloading' ? 'disabled' : ''}>Download</button>`}
+          </div>`;
+        }).join('')}
+      </div>
+      ${installed.length ? `<details style="margin-top:10px"><summary class="muted">Other models on this computer</summary>
+        <div class="row" style="margin-top:8px"><select id="otherModel">${installed.map(n => `<option ${n === c.model ? 'selected' : ''}>${esc(n)}</option>`).join('')}</select>
+        <button onclick="save({model: val('otherModel')})">Use for chat</button><button onclick="save({visionModel: val('otherModel')})">Use for images</button></div></details>` : ''}
+      ${!c.visionModel ? '<p class="muted" style="margin-top:10px">Tip: download an image model too, so Alfred can read payment screenshots and receipts.</p>' : ''}`}
+  </section>
+
+  <section>
+    <h2><span class="step done">✓</span> Alfred's folder</h2>
+    <p class="hint">Alfred can only touch files in this one folder: your Excel sheets, notes and lists. Put existing sheets here if you want it to update them.</p>
+    <div class="row"><code style="flex:1">${esc(c.workspace)}</code>
+      ${S.platform === 'darwin' ? '<button onclick="browse()">Change…</button>' : ''}
+      <button onclick="api('POST','/open-folder')">Open folder</button></div>
+    ${S.platform !== 'darwin' ? `<div class="row" style="margin-top:8px"><input type="text" id="ws" placeholder="Folder path"><button onclick="save({workspace: val('ws')})">Change</button></div>` : ''}
+    <p class="muted" style="margin:10px 0 0">${S.files.length ? 'Inside: ' + S.files.slice(0, 12).map(esc).join(' · ') + (S.files.length > 12 ? ' …' : '') : 'Empty for now. Alfred will create sheets here as needed.'}</p>
+  </section>
+
+  <section>
+    <h2><span class="step ${connected ? 'done' : ''}">${connected ? '✓' : 3}</span> Connect your chat apps</h2>
+    <div class="tabs">
+      ${[['whatsapp', 'WhatsApp', wa], ['telegram', 'Telegram', tg]].map(([k, label, st]) =>
+        `<button class="${tab === k ? 'on' : ''}" onclick="tab='${k}';render()"><span class="dot ${dot(st)}" style="margin-right:6px"></span>${label}</button>`).join('')}
+    </div>
+    ${tab === 'whatsapp' ? whatsappTab() : telegramTab()}
+  </section>
+
+  <section>
+    <h2>Groups Alfred is in</h2>
+    <p class="hint">Add Alfred to a group, then <b>you</b> send <code>alfred join</code> in that group. In groups, people start a message with "Alfred" to talk to it. It quietly reads the messages before that, so "Alfred, add the payments above" works.</p>
+    ${c.groups.length ? `<div class="list">${c.groups.map(g => `<div><span class="chip">${g.key.startsWith('whatsapp') ? 'WhatsApp' : 'Telegram'}</span><b style="flex:1">${esc(g.title)}</b><button class="link" onclick="removeGroup('${esc(g.key)}')">remove</button></div>`).join('')}</div>`
+      : '<p class="muted">No groups yet.</p>'}
+  </section>
+
+  <section>
+    <h2><span class="step">4</span> Try it here</h2>
+    <p class="hint">Talk to Alfred right from this page. Try: <i>"Paid ₹4,500 to Ramesh Kumar today, UPI ref 334455667788. Add it to the payments sheet."</i></p>
+    <div class="chat" id="chat">${chatLog.map(m => `<div class="msg ${m.me ? 'me' : 'bot'}">${esc(m.text)}</div>`).join('')}${sending ? '<div class="msg bot">…</div>' : ''}</div>
+    <div class="row">
+      <input type="text" id="say" placeholder="Message Alfred" onkeydown="if(event.key==='Enter')send()">
+      <label class="muted" style="cursor:pointer">📎<input type="file" accept="image/*" style="display:none" onchange="pickImage(this)"></label>
+      <button class="primary" onclick="send()" ${sending || !brainOk ? 'disabled' : ''}>Send</button>
+    </div>
+    ${pendingImage ? `<p class="muted">Image attached: ${esc(pendingImage.name)} <button class="link" onclick="pendingImage=null;render()">remove</button></p>` : ''}
+  </section>
+
+  <section>
+    <h2>What Alfred did</h2>
+    ${S.activity.length ? `<div class="list">${S.activity.slice(0, 25).map(a => `<div><span class="when">${new Date(a.at).toLocaleString([], { dateStyle: 'short', timeStyle: 'short' })}</span><span style="flex:1">${esc(a.summary)}<div class="muted">${esc(a.who)} · ${esc(a.chat)}</div></span></div>`).join('')}</div>`
+      : '<p class="muted">Every file Alfred changes shows up here.</p>'}
+  </section>
+
+  <section>
+    <h2>What Alfred remembers</h2>
+    <p class="hint">Tell Alfred things like <i>"remember that supplier payments go in Suppliers.xlsx"</i>.</p>
+    ${S.memories.length ? `<div class="list">${S.memories.map((m, i) => `<div><span style="flex:1">${esc(m.fact)}</span><button class="link" onclick="forget(${i})">forget</button></div>`).join('')}</div>` : '<p class="muted">Nothing yet.</p>'}
+  </section>
+
+  <section>
+    <details><summary><b>Settings</b></summary>
+      <label class="f">Assistant's name (what people call it in groups)</label><input type="text" id="aName" value="${esc(c.assistantName)}">
+      <label class="f">Ollama address</label><input type="text" id="oUrl" value="${esc(c.ollamaUrl)}">
+      <div class="row" style="margin-top:10px"><button class="primary" onclick="save({assistantName: val('aName') || 'Alfred', ollamaUrl: val('oUrl')})">Save</button></div>
+    </details>
+  </section>`;
+
+  for (const [id, v] of Object.entries(kept)) { const el = document.getElementById(id); if (el && el.type !== 'file') el.value = v; }
+  if (focus && document.getElementById(focus)) document.getElementById(focus).focus({ preventScroll: true });
+  window.scrollTo(0, scrollY);
+  const ch = document.getElementById('chat'); if (ch) ch.scrollTop = ch.scrollHeight;
+}
+
+function dot(st) { return { connected:'ok', scan:'warn', connecting:'warn', error:'bad' }[st.state] || 'off'; }
+
+function whatsappTab() {
+  const c = S.config.whatsapp, st = S.channels.whatsapp;
+  return `
+    <p class="hint">Alfred links to WhatsApp the same way WhatsApp Web does. Messages go straight between your phone and this computer.</p>
+    <div class="radio ${c.mode === 'dedicated' ? 'on' : ''}" onclick="save({whatsapp:{mode:'dedicated'}})">
+      <input type="radio" ${c.mode === 'dedicated' ? 'checked' : ''}><div><b>A spare number just for Alfred</b> <span class="chip">recommended</span>
+      <div class="muted">Like having an assistant with its own phone. Save it as "Alfred", add it to groups, and allowed people can message it directly.</div></div></div>
+    <div class="radio ${c.mode !== 'dedicated' ? 'on' : ''}" onclick="save({whatsapp:{mode:'own'}})">
+      <input type="radio" ${c.mode !== 'dedicated' ? 'checked' : ''}><div><b>My own number</b>
+      <div class="muted">Use your "Message yourself" chat to talk to Alfred. In groups and other chats it only answers messages that start with "Alfred", and its replies are labelled.</div></div></div>
+
+    <div class="row" style="margin-top:14px">
+      ${c.enabled ? `<span class="chip">${esc(st.state)}</span> <span class="muted">${esc(st.detail)}</span>
+        <button onclick="save({whatsapp:{enabled:false}})">Turn off</button>${st.state === 'connected' ? '<button onclick="waLogout()">Unlink</button>' : ''}`
+      : '<button class="primary" onclick="save({whatsapp:{enabled:true}})">Connect WhatsApp</button>'}
+    </div>
+    ${st.qr ? `<p>On the phone with that number: <b>WhatsApp → Settings → Linked devices → Link a device</b>, then scan:</p><img class="qr" src="${st.qr}" alt="WhatsApp QR code">` : ''}
+
+    <label class="f">People who can message Alfred directly (phone numbers with country code, one per line). Groups you add it to work for everyone in them.</label>
+    <textarea id="waNumbers" placeholder="919876543210">${esc(c.allowedNumbers.join('\n'))}</textarea>
+    <div class="row" style="margin-top:8px"><button onclick="save({whatsapp:{allowedNumbers: lines('waNumbers')}})">Save people</button></div>
+    <p class="muted">This uses an unofficial WhatsApp Web connection. It's widely used, but WhatsApp could restrict a number that misbehaves, which is another reason to use a spare one.</p>`;
+}
+
+function telegramTab() {
+  const c = S.config.telegram, st = S.channels.telegram;
+  return `
+    <p class="hint">1. In Telegram, open <a href="https://t.me/BotFather" target="_blank">@BotFather</a>, send <code>/newbot</code>, and choose a name like "Alfred".<br>
+      2. Paste the token it gives you here.</p>
+    <div class="row"><input type="password" id="tgToken" value="${esc(c.token)}" placeholder="123456789:ABC…">
+      <button class="primary" onclick="save({telegram:{enabled:true, token: val('tgToken')}})">Connect</button>
+      ${c.enabled ? '<button onclick="save({telegram:{enabled:false}})">Turn off</button>' : ''}</div>
+    ${c.enabled ? `<p><span class="chip">${esc(st.state)}</span> <span class="muted">${esc(st.detail)}</span></p>` : ''}
+    ${st.state === 'connected' ? `
+      <p>3. Make yourself the owner: ${pairCode ? `send <code>/pair ${pairCode}</code> to <b>${esc(st.detail)}</b> within 15 minutes.` : '<button onclick="getPair()">Get a pairing code</button>'}
+      ${c.ownerIds.length ? `<span class="chip" style="color:var(--ok);border-color:var(--ok)">${c.ownerIds.length} owner${c.ownerIds.length > 1 ? 's' : ''} paired</span>` : ''}</p>
+      <p class="muted">For groups: in @BotFather send <code>/setprivacy</code>, pick your bot and choose <b>Disable</b>, so Alfred can read the messages before someone calls it.</p>` : ''}
+    <label class="f">Other people who can message the bot directly (Telegram @usernames or user IDs, one per line)</label>
+    <textarea id="tgUsers">${esc(c.allowedUsers.join('\n'))}</textarea>
+    <div class="row" style="margin-top:8px"><button onclick="save({telegram:{allowedUsers: lines('tgUsers')}})">Save people</button></div>`;
+}
+
+async function pull(name) { await api('POST', '/models/pull', { name }); toast('Downloading ' + name); setTimeout(refresh, 800); }
+async function browse() { const r = await api('POST', '/pick-folder'); if (r.path) await save({ workspace: r.path }); }
+async function waLogout() { S = await api('POST', '/whatsapp/logout'); render(true); }
+async function getPair() { pairCode = (await api('POST', '/telegram/pair')).code; render(); }
+async function removeGroup(key) { S = await api('POST', '/groups/remove', { key }); render(); }
+async function forget(index) { S = await api('POST', '/memories/remove', { index }); render(); }
+function pickImage(input) {
+  const f = input.files[0]; if (!f) return;
+  const r = new FileReader();
+  r.onload = () => { pendingImage = { name: f.name, b64: r.result.split(',')[1] }; render(); };
+  r.readAsDataURL(f);
+}
+async function send() {
+  const text = val('say');
+  if ((!text && !pendingImage) || sending) return;
+  chatLog.push({ me: true, text: text + (pendingImage ? `\n📎 ${pendingImage.name}` : '') });
+  const images = pendingImage ? [pendingImage.b64] : [];
+  pendingImage = null; sending = true;
+  document.getElementById('say').value = '';
+  render();
+  try { chatLog.push({ text: (await api('POST', '/chat', { text, images })).answer }); }
+  catch (e) { chatLog.push({ text: 'Error: ' + e.message }); }
+  sending = false;
+  await refresh();
+}
+
+refresh();
+setInterval(() => {
+  const busy = /INPUT|TEXTAREA|SELECT/.test(document.activeElement?.tagName || '') || document.querySelector('details[open]');
+  if (!busy && TOKEN && !sending) refresh();
+}, 3000);
+</script>
+</body>
+</html>

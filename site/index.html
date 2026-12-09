@@ -1,0 +1,706 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="light dark">
+<link rel="icon" href="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2032%2032%22%3E%3Crect%20width%3D%2232%22%20height%3D%2232%22%20rx%3D%229%22%20fill%3D%22%23191917%22/%3E%3Cpath%20d%3D%22M8%209.6c1.9-2.3%204.9-3.5%208-3.5s6.1%201.2%208%203.5c-2.2-.9-4.9-1.3-8-1.3s-5.8.4-8%201.3z%22%20fill%3D%22%23fbfaf7%22%20opacity%3D%22.9%22/%3E%3Cpath%20d%3D%22M16%2013.4c-1.1-1.5-3.2-1.9-4.8-1-1.3.7-2.5.4-3.1-.4.1%202.2%201.9%203.7%204.1%203.5%201.6-.1%202.9-.9%203.8-1.8.9.9%202.2%201.7%203.8%201.8%202.2.2%204-1.3%204.1-3.5-.6.8-1.8%201.1-3.1.4-1.6-.9-3.7-.5-4.8%201z%22%20fill%3D%22%23fbfaf7%22/%3E%3Cpath%20d%3D%22M9.6%2019.2%2015%2021.6l-5.4%202.4c-.6.3-1.3-.2-1.3-.9v-3c0-.7.7-1.2%201.3-.9zM22.4%2019.2%2017%2021.6l5.4%202.4c.6.3%201.3-.2%201.3-.9v-3c0-.7-.7-1.2-1.3-.9z%22%20fill%3D%22%23fbfaf7%22/%3E%3Crect%20x%3D%2214.3%22%20y%3D%2220.2%22%20width%3D%223.4%22%20height%3D%222.8%22%20rx%3D%221%22%20fill%3D%22%23e2b33c%22/%3E%3C/svg%3E">
+<meta name="theme-color" content="#fbfaf7" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0c0c0b" media="(prefers-color-scheme: dark)">
+<title>Alfred: a private AI assistant for your WhatsApp group</title>
+<meta name="description" content="Add Alfred to your WhatsApp or Telegram group. It turns payment lists and screenshots into Excel rows and answers questions about them, running entirely on your own computer.">
+<style>
+/* =========================================================
+   Tokens
+   ========================================================= */
+:root {
+  --bg: #fbfaf7; --bg-2: #f3f1eb; --ink: #191917; --ink-2: #4b4b46; --muted: #8b8a83; --line: #e8e6df; --card: #fff;
+  --wa-bg: #efeae2; --wa-out: #d9fdd3; --wa-in: #fff; --green: #12884a; --green-soft: #e3f4ea;
+  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+  --ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);
+  /* spring with one overshoot, and a livelier double bounce */
+  --spring: linear(0, 0.38 8%, 0.86 18%, 1.07 27%, 1.1 33%, 1.05 42%, 0.99 54%, 0.995 66%, 1);
+  --bounce: linear(0, 0.5 10%, 1.12 24%, 0.94 38%, 1.04 52%, 0.99 66%, 1);
+  --quick: 180ms; --base: 260ms; --slow: 520ms;
+  --r: 14px;
+}
+@media (prefers-color-scheme: dark) {
+  :root { --bg:#0c0c0b; --bg-2:#151514; --ink:#eeeeea; --ink-2:#b6b6b0; --muted:#7c7c76; --line:#242422; --card:#141413;
+          --wa-bg:#0b141a; --wa-out:#005c4b; --wa-in:#202c33; --green:#3ccf7c; --green-soft:#10281b; }
+}
+* { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; scroll-behavior: smooth; }
+body { margin: 0; background: var(--bg); color: var(--ink); font: 16px/1.55 ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+       -webkit-font-smoothing: antialiased; -webkit-tap-highlight-color: transparent; overflow-x: hidden; }
+a { color: inherit; }
+button { font: inherit; color: inherit; }
+.wrap { max-width: 1100px; margin: 0 auto; padding-inline: max(20px, env(safe-area-inset-left)) max(20px, env(safe-area-inset-right)); }
+:focus-visible { outline: 2px solid var(--green); outline-offset: 3px; border-radius: 6px; }
+
+/* =========================================================
+   Nav
+   ========================================================= */
+.nav { position: sticky; top: 0; z-index: 20; background: color-mix(in srgb, var(--bg) 82%, transparent); backdrop-filter: saturate(1.4) blur(12px); -webkit-backdrop-filter: saturate(1.4) blur(12px);
+       border-bottom: 1px solid transparent; transition: border-color var(--base) var(--ease-out); }
+.nav.scrolled { border-bottom-color: var(--line); }
+.nav .wrap { display: flex; align-items: center; justify-content: space-between; height: 62px; }
+.logo { display: flex; align-items: center; gap: 10px; font-weight: 600; letter-spacing: -0.01em; text-decoration: none; }
+.logo-mark { width: 28px; height: 28px; display: block; flex: none; transition: transform 420ms var(--spring); }
+@media (hover: hover) and (pointer: fine) { .logo:hover .logo-mark { transform: rotate(-8deg) scale(1.06); } }
+.nav-links { display: flex; gap: 4px; font-size: 14px; color: var(--ink-2); }
+.nav-links a { text-decoration: none; padding: 6px 10px; border-radius: 8px; transition: background-color var(--quick) var(--ease-out), color var(--quick) var(--ease-out); }
+@media (hover: hover) and (pointer: fine) { .nav-links a:hover { background: var(--bg-2); color: var(--ink); } }
+@media (max-width: 680px) { .nav-links a:not(.keep) { display: none; } }
+
+/* =========================================================
+   Buttons, command box, copy icon swap, learn-more arrow
+   ========================================================= */
+.btn { display: inline-flex; align-items: center; gap: 8px; height: 46px; padding: 0 18px; border-radius: 12px; border: 1px solid var(--line);
+       background: var(--card); text-decoration: none; font-weight: 500; font-size: 15px; cursor: pointer; white-space: nowrap; user-select: none; touch-action: manipulation;
+       transition: transform var(--quick) var(--ease-out), background-color var(--quick) var(--ease-out), box-shadow var(--quick) var(--ease-out); }
+.btn:active { transform: scale(0.97); }
+.btn-primary { background: var(--ink); color: var(--bg); border-color: var(--ink); box-shadow: 0 1px 0 rgba(255,255,255,.12) inset, 0 6px 16px -8px rgba(0,0,0,.5); }
+.arrow { display: inline-block; transition: transform var(--base) var(--ease-out); }
+@media (hover: hover) and (pointer: fine) {
+  .btn-primary:hover { box-shadow: 0 1px 0 rgba(255,255,255,.12) inset, 0 10px 22px -10px rgba(0,0,0,.55); }
+  .btn:hover .arrow, .link:hover .arrow { transform: translateX(3px); }
+}
+.link { text-decoration: none; font-weight: 500; display: inline-flex; gap: 6px; align-items: center; }
+
+.cmd { display: flex; align-items: center; gap: 10px; height: 46px; padding: 0 6px 0 14px; min-width: 0; border: 1px solid var(--line); border-radius: 12px; background: var(--card);
+       font: 13.5px/1 ui-monospace, SFMono-Regular, Menlo, monospace; color: var(--ink-2); }
+.cmd code { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; flex: 1; min-width: 0; }
+.cmd code::before { content: "$ "; color: var(--muted); }
+.copy { position: relative; flex: none; width: 34px; height: 34px; border: 0; border-radius: 8px; background: var(--bg-2); cursor: pointer; transition: transform var(--quick) var(--ease-out); }
+.copy:active { transform: scale(0.92); }
+.copy svg { position: absolute; inset: 0; margin: auto; width: 16px; height: 16px; transition: opacity var(--quick) var(--ease-out), transform var(--base) var(--ease-out), filter var(--quick) var(--ease-out); }
+.copy .ic-check { opacity: 0; transform: scale(0.5); filter: blur(4px); color: var(--green); }
+.copy.done .ic-copy { opacity: 0; transform: scale(0.5); filter: blur(4px); }
+.copy.done .ic-check { opacity: 1; transform: none; filter: none; }
+
+/* =========================================================
+   Hero
+   ========================================================= */
+.hero { display: grid; grid-template-columns: minmax(0, 1.02fr) minmax(0, 0.98fr); gap: 56px; align-items: center; padding: 56px 0 88px; }
+@media (max-width: 920px) { .hero { grid-template-columns: minmax(0, 1fr); gap: 44px; padding-top: 28px; } }
+.pill { display: inline-flex; align-items: center; gap: 8px; font-size: 13px; color: var(--ink-2); border: 1px solid var(--line); border-radius: 999px; padding: 5px 12px 5px 9px; background: var(--card); }
+.live { position: relative; width: 7px; height: 7px; border-radius: 50%; background: var(--green); }
+.live::after { content: ""; position: absolute; inset: -4px; border-radius: 50%; border: 1px solid var(--green); opacity: 0; animation: ping 2.4s var(--ease-out) infinite; }
+@keyframes ping { 0% { opacity: .7; transform: scale(.4); } 70%, 100% { opacity: 0; transform: scale(1.3); } }
+
+h1 { font-size: clamp(36px, 4.2vw, 50px); line-height: 1.02; letter-spacing: -0.04em; margin: 20px 0 22px; font-weight: 650; }
+/* Text reveal: two lines rise with an offset stagger, once. */
+h1 .line { display: block; overflow: hidden; padding-bottom: .06em; margin-bottom: -.06em; }
+h1 .line > span { display: inline-block; text-wrap: balance; transform: translateY(105%); transition: transform 900ms var(--ease-out); }
+h1 .line:nth-child(2) > span { transition-delay: 90ms; color: var(--muted); }
+.ready h1 .line > span { transform: none; }
+
+.lede { font-size: 19px; color: var(--ink-2); margin: 0 0 30px; max-width: 30em; }
+/* Text state swap: the noun changes with a blur cross-fade while its slot resizes to fit. */
+.swap { position: relative; display: inline-block; vertical-align: bottom; height: 1.55em; color: var(--ink); font-weight: 550; transition: width 340ms var(--ease-out); }
+.swap > span { position: absolute; left: 0; top: 0; white-space: nowrap; transition: opacity 340ms var(--ease-out), transform 340ms var(--ease-out), filter 340ms var(--ease-out); }
+.swap > span:not(.on) { opacity: 0; transform: translateY(40%); filter: blur(6px); }
+.swap > span.out { transform: translateY(-40%); }
+
+.fade-up { opacity: 0; transform: translateY(8px); transition: opacity 700ms var(--ease-out) 260ms, transform 700ms var(--ease-out) 260ms; }
+.ready .fade-up { opacity: 1; transform: none; }
+.ctas { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+.ctas .cmd { flex: 1 1 300px; }
+.fine { font-size: 13px; color: var(--muted); margin-top: 16px; max-width: 34em; }
+
+/* =========================================================
+   Demo: phone + sheet
+   ========================================================= */
+.stage { perspective: 1400px; }
+.demo { display: grid; gap: 12px; transform-style: preserve-3d; transition: transform 600ms var(--ease-out); position: relative; }
+.phone { position: relative; border-radius: 22px; overflow: hidden; border: 1px solid var(--line); background: var(--wa-bg);
+         box-shadow: 0 1px 0 rgba(0,0,0,.02), 0 30px 60px -30px rgba(0,0,0,.28); }
+.glare { position: absolute; inset: 0; pointer-events: none; background: radial-gradient(400px circle at var(--gx, 50%) var(--gy, 0%), rgba(255,255,255,.18), transparent 60%);
+         opacity: 0; transition: opacity var(--base) var(--ease-out); z-index: 3; }
+.stage.tilting .glare { opacity: 1; }
+.phone-head { display: flex; align-items: center; gap: 10px; padding: 11px 14px; background: var(--card); border-bottom: 1px solid var(--line); }
+.avatar { width: 34px; height: 34px; border-radius: 50%; background: #cfe9d9; color: #0d5c33; display: grid; place-items: center; font-weight: 600; font-size: 13px; flex: none; }
+.phone-head b { display: block; font-size: 15px; font-weight: 600; line-height: 1.25; }
+.phone-head small { display: block; font-size: 12px; color: var(--muted); height: 16px; position: relative; }
+.phone-head small > span { position: absolute; left: 0; white-space: nowrap; transition: opacity var(--base) var(--ease-out), filter var(--base) var(--ease-out), transform var(--base) var(--ease-out); }
+.phone-head small > span:not(.on) { opacity: 0; filter: blur(4px); transform: translateY(4px); }
+.phone-head small .typing-label { color: var(--green); }
+
+.thread { height: 380px; padding: 14px 12px; display: flex; flex-direction: column; justify-content: flex-end; gap: 6px; overflow: hidden;
+          mask-image: linear-gradient(transparent 0, #000 28px); -webkit-mask-image: linear-gradient(transparent 0, #000 28px); }
+.bubble { max-width: 84%; padding: 7px 10px 6px; border-radius: 10px; font-size: 14px; line-height: 1.4; background: var(--wa-in); box-shadow: 0 1px 0 rgba(0,0,0,.06); white-space: pre-line; overflow-wrap: anywhere; flex: none; align-self: flex-start; }
+.bubble .who { display: block; font-size: 12.5px; font-weight: 600; margin-bottom: 1px; }
+.bubble.out { align-self: flex-end; background: var(--wa-out); }
+.bubble.alfred .who { color: var(--green); }
+.bubble.shot { padding: 4px; width: 196px; }
+.receipt { border-radius: 7px; background: linear-gradient(#f7f8fc, #eceff6); color: #22252d; padding: 10px; font-size: 12px; line-height: 1.45; }
+.receipt b { font-size: 18px; display: block; margin: 2px 0; }
+.receipt .ok { color: #12884a; font-weight: 600; }
+/* bubbles arrive from just below, never from nothing */
+.enter { opacity: 0; transform: translateY(8px) scale(0.98); transform-origin: bottom left; }
+.bubble.out.enter { transform-origin: bottom right; }
+.enter.in { opacity: 1; transform: none; transition: opacity var(--base) var(--ease-out), transform 420ms var(--spring); }
+
+/* Thinking state: shimmering status that swaps lines */
+.thinking { align-self: flex-start; font-size: 13px; padding: 6px 2px; position: relative; height: 26px; min-width: 240px; flex: none; }
+.thinking span { position: absolute; left: 2px; white-space: nowrap; font-weight: 500;
+                 background: linear-gradient(90deg, var(--muted) 0%, var(--muted) 40%, var(--ink) 50%, var(--muted) 60%, var(--muted) 100%);
+                 background-size: 250% 100%; -webkit-background-clip: text; background-clip: text; color: transparent;
+                 animation: shimmer 1.6s linear infinite; transition: opacity var(--base) var(--ease-out), filter var(--base) var(--ease-out), transform var(--base) var(--ease-out); }
+.thinking span:not(.on) { opacity: 0; filter: blur(4px); transform: translateY(6px); }
+.thinking span.gone { transform: translateY(-6px); }
+@keyframes shimmer { from { background-position: 100% 0; } to { background-position: -50% 0; } }
+
+/* Streaming text: words resolve through a soft blur */
+.w { opacity: 0; filter: blur(5px); transition: opacity 320ms var(--ease-out), filter 420ms var(--ease-out); }
+.w.on { opacity: 1; filter: none; }
+
+/* Sheet */
+.sheet { position: relative; border: 1px solid var(--line); border-radius: var(--r); background: var(--card); overflow: hidden; font-size: 13px; }
+.sheet-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 9px 12px; border-bottom: 1px solid var(--line); color: var(--ink-2); }
+.sheet-head b { font-weight: 600; color: var(--ink); display: inline-flex; gap: 7px; align-items: center; }
+.xl { width: 16px; height: 16px; border-radius: 4px; background: #1d6f42; color: #fff; font-size: 10px; display: grid; place-items: center; font-weight: 700; flex: none; }
+.replay { border: 0; background: none; color: var(--muted); font-size: 12.5px; cursor: pointer; padding: 4px 6px; border-radius: 6px; display: inline-flex; gap: 5px; align-items: center; transition: color var(--quick) var(--ease-out), transform var(--quick) var(--ease-out); }
+.replay:active { transform: scale(0.95); }
+.replay svg { width: 13px; height: 13px; transition: transform 500ms var(--ease-out); }
+@media (hover: hover) and (pointer: fine) { .replay:hover { color: var(--ink); } .replay:hover svg { transform: rotate(-180deg); } }
+table { width: 100%; border-collapse: collapse; table-layout: fixed; }
+th, td { text-align: left; padding: 0 12px; height: 31px; border-bottom: 1px solid var(--line); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+th { color: var(--muted); font-weight: 500; font-size: 12px; }
+.num { font-variant-numeric: tabular-nums; }
+.c-date { width: 22%; } .c-to { width: 31%; } .c-amt { width: 17%; } .c-ref { width: 30%; }
+@media (max-width: 430px) { .c-ref, td:nth-child(4), th:nth-child(4) { display: none; } .c-to { width: 45%; } }
+/* Skeleton → content cross-fade, inside one cell so nothing shifts */
+td .cell { position: relative; display: block; height: 31px; }
+td .sk, td .val { position: absolute; inset: 0; display: flex; align-items: center; transition: opacity 380ms var(--ease-out), filter 380ms var(--ease-out); }
+td .sk::before { content: ""; height: 9px; width: var(--w, 70%); border-radius: 5px; background: var(--bg-2); animation: pulse 1.4s ease-in-out infinite; }
+td .val { opacity: 0; filter: blur(3px); overflow: hidden; white-space: nowrap; }
+tr.filled td .sk { opacity: 0; }
+tr.filled td .val { opacity: 1; filter: none; }
+tr.filled td { background-color: color-mix(in srgb, var(--green) 9%, transparent); }
+tr td { transition: background-color 1400ms var(--ease-out); }
+tr.settled td { background-color: transparent; }
+@keyframes pulse { 50% { opacity: .45; } }
+.foot { display: flex; align-items: center; justify-content: space-between; padding: 0 12px; height: 38px; background: var(--bg-2); font-size: 13px; color: var(--ink-2); }
+.foot b { color: var(--ink); font-weight: 600; display: inline-flex; align-items: center; gap: 8px; }
+
+/* Spinning counter: each digit is a drum */
+.counter { display: inline-flex; font-variant-numeric: tabular-nums; height: 1.3em; line-height: 1.3em; overflow: hidden; }
+.counter .d { display: inline-block; height: 1.3em; overflow: hidden; }
+.counter .d > span { display: flex; flex-direction: column; transition: transform 1100ms var(--ease-out); }
+.counter .d > span > i { font-style: normal; height: 1.3em; }
+.counter .sep { opacity: 0; transition: opacity var(--base) var(--ease-out) 300ms; }
+.counter.spun .sep { opacity: 1; }
+
+/* Success check: blur + rotate in, stroke draws */
+.check { width: 18px; height: 18px; border-radius: 50%; background: var(--green); color: #fff; display: grid; place-items: center;
+         opacity: 0; transform: scale(.4) rotate(-45deg); filter: blur(4px); transition: opacity var(--base) var(--ease-out), transform 520ms var(--spring), filter var(--base) var(--ease-out); }
+.check path { stroke-dasharray: 16; stroke-dashoffset: 16; transition: stroke-dashoffset 380ms var(--ease-out) 160ms; }
+.check.on { opacity: 1; transform: none; filter: none; }
+.check.on path { stroke-dashoffset: 0; }
+
+/* Toast: rises with fade, blur and scale */
+.toast { position: absolute; left: 50%; bottom: 14px; z-index: 4; display: flex; align-items: center; gap: 8px; padding: 8px 14px 8px 10px; border-radius: 999px;
+         background: var(--ink); color: var(--bg); font-size: 13px; font-weight: 500; white-space: nowrap; box-shadow: 0 12px 30px -12px rgba(0,0,0,.45);
+         opacity: 0; transform: translate(-50%, 14px) scale(.94); filter: blur(6px); pointer-events: none;
+         transition: opacity var(--base) var(--ease-out), transform 460ms var(--spring), filter var(--base) var(--ease-out); }
+.toast.on { opacity: 1; transform: translate(-50%, 0) scale(1); filter: none; }
+.toast .xl { width: 18px; height: 18px; }
+
+/* =========================================================
+   Sections
+   ========================================================= */
+section { padding: 96px 0; border-top: 1px solid var(--line); scroll-margin-top: 40px; }
+.kicker { font-size: 13px; font-weight: 600; color: var(--green); letter-spacing: .02em; margin-bottom: 10px; }
+h2 { font-size: clamp(30px, 4vw, 44px); letter-spacing: -0.03em; line-height: 1.06; margin: 0 0 14px; font-weight: 650; max-width: 18em; }
+.section-lede { color: var(--ink-2); font-size: 17.5px; max-width: 38em; margin: 0 0 40px; }
+
+/* Tabs with a sliding pill + card resize */
+.tabs { position: relative; display: inline-flex; gap: 2px; padding: 4px; border-radius: 12px; background: var(--bg-2); margin-bottom: 18px; max-width: 100%; overflow-x: auto; scrollbar-width: none; }
+.tabs::-webkit-scrollbar { display: none; }
+.tabs button { position: relative; z-index: 1; border: 0; background: none; padding: 8px 14px; border-radius: 9px; font-size: 14px; font-weight: 500; color: var(--ink-2); cursor: pointer; white-space: nowrap; transition: color var(--base) var(--ease-out); }
+.tabs button[aria-selected="true"] { color: var(--ink); }
+.tabs .indicator { position: absolute; z-index: 0; top: 4px; bottom: 4px; left: 0; border-radius: 9px; background: var(--card); box-shadow: 0 1px 2px rgba(0,0,0,.08), 0 0 0 1px var(--line);
+                   transition: transform 420ms var(--spring), width 420ms var(--spring); }
+.panel-box { border: 1px solid var(--line); border-radius: 18px; background: var(--card); overflow: hidden; transition: height 480ms var(--ease-out); }
+.panel { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 32px; padding: 28px; }
+@media (max-width: 760px) { .panel { grid-template-columns: minmax(0, 1fr); padding: 20px; gap: 20px; } }
+.panel h3 { margin: 0 0 8px; font-size: 22px; letter-spacing: -0.02em; }
+.panel p { margin: 0 0 14px; color: var(--ink-2); }
+.panel ul { margin: 0; padding-left: 18px; color: var(--ink-2); font-size: 15px; }
+.panel ul li { margin: 4px 0; }
+.panel .mini { background: var(--wa-bg); border-radius: 14px; padding: 14px; display: flex; flex-direction: column; gap: 6px; justify-content: flex-end; min-height: 210px; }
+.panel-swap { transition: opacity 260ms var(--ease-out), filter 260ms var(--ease-out), transform 260ms var(--ease-out); }
+.panel-swap.leaving { opacity: 0; filter: blur(6px); transform: translateY(4px); }
+
+/* Privacy: toggle + data flow */
+.privacy { display: grid; gap: 22px; }
+.switch-row { display: flex; align-items: center; gap: 14px; font-weight: 500; flex-wrap: wrap; }
+.switch-row .lbl { color: var(--muted); transition: color var(--base) var(--ease-out); cursor: pointer; }
+.switch-row .lbl.on { color: var(--ink); }
+.toggle { position: relative; width: 52px; height: 30px; border-radius: 999px; border: 0; background: var(--line); cursor: pointer; transition: background-color var(--base) var(--ease-out); flex: none; }
+.toggle::after { content: ""; position: absolute; top: 3px; left: 3px; width: 24px; height: 24px; border-radius: 50%; background: #fff; box-shadow: 0 2px 6px rgba(0,0,0,.2); transition: transform 560ms var(--bounce); }
+.toggle[aria-checked="true"] { background: var(--green); }
+.toggle[aria-checked="true"]::after { transform: translateX(22px); }
+
+.flow { position: relative; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); align-items: start; padding: 34px 10px; border: 1px solid var(--line); border-radius: 18px; background: var(--card); overflow: hidden; }
+.node { position: relative; z-index: 1; justify-self: center; display: grid; justify-items: center; gap: 8px; text-align: center; transition: opacity var(--slow) var(--ease-out), filter var(--slow) var(--ease-out), transform var(--slow) var(--ease-out); }
+.node .ic { position: relative; width: 64px; height: 64px; border-radius: 18px; border: 1px solid var(--line); background: var(--bg); display: grid; place-items: center; font-size: 28px;
+            transition: border-color var(--slow) var(--ease-out), box-shadow var(--slow) var(--ease-out); }
+.node b { font-size: 14.5px; } .node span { font-size: 12.5px; color: var(--muted); max-width: 13em; }
+.node.cloud .ic::after { content: ""; position: absolute; left: 10px; right: 10px; top: 50%; height: 2px; background: #d33; border-radius: 2px; transform: rotate(-35deg) scaleX(0); transition: transform 420ms var(--ease-out) 120ms; }
+.local .node.cloud { opacity: .35; filter: grayscale(1); transform: scale(.94); }
+.flow:not(.local) .node.home { opacity: .35; filter: grayscale(1); transform: scale(.94); }
+.local .node.cloud .ic::after { transform: rotate(-35deg) scaleX(1); }
+.local .node.home .ic { border-color: var(--green); box-shadow: 0 0 0 6px var(--green-soft); }
+/* Packets travel along a track from the group; they stop at your computer, or continue to the cloud. */
+.track { position: absolute; left: 16.66%; right: 16.66%; top: 66px; height: 2px; background: repeating-linear-gradient(90deg, var(--line) 0 6px, transparent 6px 12px); }
+.packet { position: absolute; top: 62px; left: 16.66%; width: 10px; height: 10px; margin-left: -5px; border-radius: 50%; background: var(--green); box-shadow: 0 0 0 4px var(--green-soft); opacity: 0; }
+.flow:not(.local) .packet { background: #e0703a; box-shadow: 0 0 0 4px color-mix(in srgb, #e0703a 18%, transparent); animation: to-cloud 2.6s var(--ease-in-out) infinite; }
+.flow.local .packet { animation: to-home 2.6s var(--ease-in-out) infinite; }
+.flow .packet:nth-of-type(2) { animation-delay: .87s; } .flow .packet:nth-of-type(3) { animation-delay: 1.74s; }
+@keyframes to-cloud { 0% { opacity: 0; transform: translateX(0); } 8%, 92% { opacity: 1; } 100% { opacity: 0; transform: translateX(var(--far)); } }
+@keyframes to-home { 0% { opacity: 0; transform: translateX(0); } 10%, 42% { opacity: 1; } 42% { transform: translateX(var(--mid)); } 50%, 100% { opacity: 0; transform: translateX(var(--mid)); } }
+.verdict { position: relative; min-height: 26px; font-size: 15px; color: var(--ink-2); display: grid; }
+.verdict span { grid-area: 1 / 1; transition: opacity var(--base) var(--ease-out), filter var(--base) var(--ease-out), transform var(--base) var(--ease-out); }
+.verdict span:not(.on) { opacity: 0; filter: blur(5px); transform: translateY(6px); }
+@media (max-width: 600px) { .node span { display: none; } .node .ic { width: 52px; height: 52px; font-size: 22px; } .track { top: 60px; } .packet { top: 56px; } }
+
+/* Setup steps with drawn checkboxes */
+.steps { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; }
+@media (max-width: 860px) { .steps { grid-template-columns: minmax(0, 1fr); } }
+.step { border: 1px solid var(--line); border-radius: var(--r); padding: 22px; background: var(--card); }
+.step .box { width: 26px; height: 26px; border-radius: 8px; border: 1.5px solid var(--line); display: grid; place-items: center; margin-bottom: 16px; transition: background-color var(--base) var(--ease-out), border-color var(--base) var(--ease-out), transform 420ms var(--spring); }
+.step .box svg { width: 14px; height: 14px; }
+.step .box path { stroke: #fff; stroke-dasharray: 18; stroke-dashoffset: 18; transition: stroke-dashoffset 420ms var(--ease-out) 120ms; }
+.step.done .box { background: var(--green); border-color: var(--green); }
+.step.done .box path { stroke-dashoffset: 0; }
+.step h3 { margin: 0 0 6px; font-size: 16.5px; letter-spacing: -0.01em; }
+.step p { margin: 0; color: var(--ink-2); font-size: 15px; }
+.step .time { margin-top: 14px; font-size: 12.5px; color: var(--muted); }
+
+/* FAQ accordion: grid-rows height + chevron morph */
+.faq { border-top: 1px solid var(--line); }
+.q { border-bottom: 1px solid var(--line); }
+.q button { width: 100%; display: flex; justify-content: space-between; align-items: center; gap: 16px; padding: 20px 0; border: 0; background: none; text-align: left; font-size: 17px; font-weight: 550; cursor: pointer; }
+.chev { width: 22px; height: 22px; flex: none; position: relative; }
+.chev::before, .chev::after { content: ""; position: absolute; top: 50%; width: 9px; height: 1.6px; background: var(--muted); border-radius: 2px; transition: transform 360ms var(--ease-out); }
+.chev::before { left: 3px; transform: rotate(40deg); } .chev::after { right: 3px; transform: rotate(-40deg); }
+.q.open .chev::before { transform: rotate(-40deg); } .q.open .chev::after { transform: rotate(40deg); }
+.a { display: grid; grid-template-rows: 0fr; transition: grid-template-rows 380ms var(--ease-out); }
+.a > div { overflow: hidden; }
+.a p { margin: 0 0 20px; color: var(--ink-2); max-width: 46em; opacity: 0; transform: translateY(-4px); transition: opacity 260ms var(--ease-out), transform 260ms var(--ease-out); }
+.q.open .a { grid-template-rows: 1fr; }
+.q.open .a p { opacity: 1; transform: none; transition-delay: 80ms; }
+
+.final { text-align: center; padding: 110px 0; border-top: 1px solid var(--line); }
+.final h2 { margin-inline: auto; }
+.final .section-lede { margin-inline: auto; }
+.final .ctas { justify-content: center; }
+.final .cmd { flex: 0 1 520px; }
+footer { border-top: 1px solid var(--line); padding: 28px 0 max(28px, env(safe-area-inset-bottom)); font-size: 13px; color: var(--muted); }
+footer .wrap { display: flex; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { transition-duration: 1ms !important; transition-delay: 0ms !important; animation: none !important; }
+  .packet { display: none; }
+}
+</style>
+</head>
+<body>
+
+<nav class="nav" id="nav">
+  <div class="wrap">
+    <a class="logo" href="#"><svg class="logo-mark" viewBox="0 0 32 32" aria-hidden="true"><rect x=".5" y=".5" width="31" height="31" rx="8.5" fill="#191917" stroke="rgba(255,255,255,.14)"/><path d="M8 9.6c1.9-2.3 4.9-3.5 8-3.5s6.1 1.2 8 3.5c-2.2-.9-4.9-1.3-8-1.3s-5.8.4-8 1.3z" fill="#fbfaf7" opacity=".9"/><path d="M16 13.4c-1.1-1.5-3.2-1.9-4.8-1-1.3.7-2.5.4-3.1-.4.1 2.2 1.9 3.7 4.1 3.5 1.6-.1 2.9-.9 3.8-1.8.9.9 2.2 1.7 3.8 1.8 2.2.2 4-1.3 4.1-3.5-.6.8-1.8 1.1-3.1.4-1.6-.9-3.7-.5-4.8 1z" fill="#fbfaf7"/><path d="M9.6 19.2 15 21.6l-5.4 2.4c-.6.3-1.3-.2-1.3-.9v-3c0-.7.7-1.2 1.3-.9zM22.4 19.2 17 21.6l5.4 2.4c.6.3 1.3-.2 1.3-.9v-3c0-.7-.7-1.2-1.3-.9z" fill="#fbfaf7"/><rect x="14.3" y="20.2" width="3.4" height="2.8" rx="1" fill="#e2b33c"/></svg>Alfred</a>
+    <div class="nav-links">
+      <a href="#uses">What it does</a>
+      <a href="#privacy">Privacy</a>
+      <a href="#setup">Setup</a>
+      <a href="#faq">FAQ</a>
+      <a class="keep" href="https://github.com/woustachemax/alfred">GitHub</a>
+    </div>
+  </div>
+</nav>
+
+<main class="wrap">
+  <header class="hero">
+    <div>
+      <span class="pill fade-up"><span class="live"></span>Runs on your computer. Nothing goes to the cloud.</span>
+      <h1 aria-label="Meet Alfred, your WhatsApp group butler.">
+        <span class="line"><span>Meet Alfred,</span></span>
+        <span class="line"><span>your WhatsApp group butler.</span></span>
+      </h1>
+      <p class="lede fade-up">Send Alfred your
+        <span class="swap" id="swap"><span class="on">payments</span><span>receipts</span><span>orders</span><span>questions</span></span>.
+        It updates your Excel sheets and answers from them, using an AI model that lives on your own computer.</p>
+      <div class="ctas fade-up">
+        <a class="btn btn-primary" href="https://github.com/woustachemax/alfred/archive/refs/heads/main.zip">Download for Mac <span class="arrow">→</span></a>
+        <div class="cmd"><code id="cmd1">curl -fsSL https://raw.githubusercontent.com/woustachemax/alfred/main/install.sh | bash</code>
+          <button class="copy" data-copy="cmd1" aria-label="Copy install command">
+            <svg class="ic-copy" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="5" y="5" width="8.5" height="8.5" rx="2"/><path d="M10.5 5V3.5a1.5 1.5 0 0 0-1.5-1.5H3.5A1.5 1.5 0 0 0 2 3.5V9a1.5 1.5 0 0 0 1.5 1.5H5"/></svg>
+            <svg class="ic-check" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 8.5l3.2 3L13 4.5"/></svg>
+          </button></div>
+      </div>
+      <p class="fine fade-up">Free. WhatsApp and Telegram. One-click setup on Mac, a one-line install on Linux, and Windows through Node.js. Your computer needs to be on while you use Alfred.</p>
+    </div>
+
+    <div class="stage" id="stage">
+      <div class="demo" id="demo" aria-label="Example: Alfred adds UPI payments posted in a WhatsApp group to an Excel sheet, then answers a question about them">
+        <div class="phone">
+          <div class="glare"></div>
+          <div class="phone-head">
+            <div class="avatar">TC</div>
+            <div><b>Thakkar &amp; Co · Accounts</b>
+              <small id="status"><span class="on">Priya, Raj, Alfred, You</span><span class="typing-label">Alfred is typing…</span></small></div>
+          </div>
+          <div class="thread" id="thread"></div>
+        </div>
+        <div class="sheet">
+          <div class="sheet-head"><b><span class="xl">X</span>UPI Payments.xlsx</b>
+            <button class="replay" id="replay"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M2.5 8a5.5 5.5 0 1 0 1.6-3.9M2.5 2.5v2.8h2.8"/></svg>Replay</button></div>
+          <table>
+            <colgroup><col class="c-date"><col class="c-to"><col class="c-amt"><col class="c-ref"></colgroup>
+            <thead><tr><th>Date</th><th>Paid To</th><th>Amount</th><th>UPI Ref</th></tr></thead>
+            <tbody id="rows"></tbody>
+          </table>
+          <div class="foot"><span>Total paid</span><b><span class="check" id="check"><svg width="11" height="11" viewBox="0 0 12 12" fill="none"><path d="M2.5 6.3l2.3 2.2L9.5 3.6" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></span><span class="counter" id="total"></span></b></div>
+        </div>
+        <div class="toast" id="toast"><span class="xl">X</span>Saved to UPI Payments.xlsx</div>
+      </div>
+    </div>
+  </header>
+
+  <section id="uses">
+    <div class="kicker">What it does</div>
+    <h2>Hand it the jobs someone does by hand every evening.</h2>
+    <p class="section-lede">Talk to Alfred the way you'd talk to the person who usually does it. In a group, start with "Alfred" and it reads what was said before.</p>
+    <div class="tabs" role="tablist" id="tabs">
+      <span class="indicator" id="indicator"></span>
+      <button role="tab" aria-selected="true" data-tab="0">Payments</button>
+      <button role="tab" aria-selected="false" data-tab="1">Receipts</button>
+      <button role="tab" aria-selected="false" data-tab="2">Questions</button>
+      <button role="tab" aria-selected="false" data-tab="3">Orders &amp; lists</button>
+      <button role="tab" aria-selected="false" data-tab="4">Memory</button>
+    </div>
+    <div class="panel-box" id="panelBox"><div class="panel-swap" id="panelSwap"></div></div>
+  </section>
+
+  <section id="privacy">
+    <div class="kicker">Privacy</div>
+    <h2>Your data goes from your phone to your computer. That's the whole trip.</h2>
+    <p class="section-lede">Most AI assistants send every message to a company's servers. Alfred's AI runs on your own machine through Ollama, so payment details, names and sheets stay with you.</p>
+    <div class="privacy">
+      <div class="switch-row">
+        <span class="lbl" data-mode="cloud">Cloud AI assistant</span>
+        <button class="toggle" id="toggle" role="switch" aria-checked="true" aria-label="Alfred (on) or a cloud assistant (off)"></button>
+        <span class="lbl on" data-mode="local">Alfred</span>
+      </div>
+      <div class="flow local" id="flow">
+        <div class="track"></div>
+        <span class="packet"></span><span class="packet"></span><span class="packet"></span>
+        <div class="node"><div class="ic">💬</div><b>Your group</b><span>WhatsApp or Telegram</span></div>
+        <div class="node home"><div class="ic">💻</div><b>Your computer</b><span>Alfred, a local AI model and your Excel files</span></div>
+        <div class="node cloud"><div class="ic">☁️</div><b>Someone's servers</b><span>where cloud assistants read your messages</span></div>
+      </div>
+      <div class="verdict" id="verdict">
+        <span class="on">With Alfred, messages stop at your computer. The AI, your files, its memory and its log all stay there.</span>
+        <span>With a cloud assistant, every payment, name and screenshot is sent to someone else's servers.</span>
+      </div>
+    </div>
+  </section>
+
+  <section id="setup">
+    <div class="kicker">Setup</div>
+    <h2>Ten minutes. No code, no accounts.</h2>
+    <p class="section-lede">If you can install an app and scan a QR code, you can run Alfred.</p>
+    <div class="steps" id="steps">
+      <div class="step"><div class="box"><svg viewBox="0 0 14 14" fill="none"><path d="M2.5 7.3l2.8 2.7L11.5 4" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
+        <h3>Install Alfred and Ollama</h3><p>Download Alfred, plus Ollama, the free app that runs AI on your computer. Double-click <i>Start Alfred</i> and a setup page opens.</p><div class="time">About 3 minutes</div></div>
+      <div class="step"><div class="box"><svg viewBox="0 0 14 14" fill="none"><path d="M2.5 7.3l2.8 2.7L11.5 4" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
+        <h3>Give it a brain and a folder</h3><p>Click to download a model sized for your laptop. Pick the folder where your sheets live. Alfred can't touch anything outside it.</p><div class="time">About 5 minutes, mostly downloading</div></div>
+      <div class="step"><div class="box"><svg viewBox="0 0 14 14" fill="none"><path d="M2.5 7.3l2.8 2.7L11.5 4" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
+        <h3>Scan and add it to a group</h3><p>Scan the QR code with WhatsApp, the way you link WhatsApp Web. Add Alfred to a group and type <i>alfred join</i>.</p><div class="time">About 1 minute</div></div>
+    </div>
+  </section>
+
+  <section id="faq">
+    <div class="kicker">FAQ</div>
+    <h2>Questions</h2>
+    <div class="faq">
+      <div class="q"><button aria-expanded="false">Do I need to know how to code?<span class="chev"></span></button><div class="a"><div><p>No. You install two apps, click through a setup page and scan a QR code. After that, everything happens in WhatsApp or Telegram.</p></div></div></div>
+      <div class="q"><button aria-expanded="false">What kind of computer do I need?<span class="chev"></span></button><div class="a"><div><p>A recent Mac or Linux computer. Windows works with a couple of terminal commands (see GitHub). 16 GB of memory gives the most reliable answers; 8 GB works with a smaller, faster model. The computer has to be on for Alfred to reply.</p></div></div></div>
+      <div class="q"><button aria-expanded="false">Should I use my own WhatsApp number?<span class="chev"></span></button><div class="a"><div><p>You can. Alfred then only answers messages that start with "Alfred" and labels its replies. A spare number works better, because Alfred becomes its own contact you can add to any group. Alfred links the way WhatsApp Web does. That connection is unofficial, so a spare number is also the safer choice.</p></div></div></div>
+      <div class="q"><button aria-expanded="false">Does anything leave my computer?<span class="chev"></span></button><div class="a"><div><p>Only what WhatsApp or Telegram always deliver: the messages themselves. The AI model, your files, Alfred's memory and its activity log stay on your machine. The only download is the AI model, once, when you click Download.</p></div></div></div>
+      <div class="q"><button aria-expanded="false">Can it mess up my files?<span class="chev"></span></button><div class="a"><div><p>It can only read and write inside the one folder you pick, and it adds rows rather than rewriting your sheets. Every change appears in the activity log with who asked for it. Totals are calculated from the sheet by code, never guessed by the AI.</p></div></div></div>
+      <div class="q"><button aria-expanded="false">Is it free?<span class="chev"></span></button><div class="a"><div><p>Yes. Alfred and Ollama are free, and the AI runs on hardware you already own, so there's no per-message bill.</p></div></div></div>
+    </div>
+  </section>
+
+  <div class="final">
+    <h2>Give your group an assistant that answers to you.</h2>
+    <p class="section-lede">Ten minutes to set up. Free, and private by design.</p>
+    <div class="ctas">
+      <a class="btn btn-primary" href="https://github.com/woustachemax/alfred/archive/refs/heads/main.zip">Download for Mac <span class="arrow">→</span></a>
+      <div class="cmd"><code id="cmd2">curl -fsSL https://raw.githubusercontent.com/woustachemax/alfred/main/install.sh | bash</code>
+        <button class="copy" data-copy="cmd2" aria-label="Copy install command">
+          <svg class="ic-copy" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="5" y="5" width="8.5" height="8.5" rx="2"/><path d="M10.5 5V3.5a1.5 1.5 0 0 0-1.5-1.5H3.5A1.5 1.5 0 0 0 2 3.5V9a1.5 1.5 0 0 0 1.5 1.5H5"/></svg>
+          <svg class="ic-check" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 8.5l3.2 3L13 4.5"/></svg>
+        </button></div>
+    </div>
+  </div>
+</main>
+
+<footer><div class="wrap"><span class="logo" style="font-weight:500;gap:8px"><svg class="logo-mark" style="width:20px;height:20px" viewBox="0 0 32 32" aria-hidden="true"><rect x=".5" y=".5" width="31" height="31" rx="8.5" fill="#191917" stroke="rgba(255,255,255,.14)"/><path d="M8 9.6c1.9-2.3 4.9-3.5 8-3.5s6.1 1.2 8 3.5c-2.2-.9-4.9-1.3-8-1.3s-5.8.4-8 1.3z" fill="#fbfaf7" opacity=".9"/><path d="M16 13.4c-1.1-1.5-3.2-1.9-4.8-1-1.3.7-2.5.4-3.1-.4.1 2.2 1.9 3.7 4.1 3.5 1.6-.1 2.9-.9 3.8-1.8.9.9 2.2 1.7 3.8 1.8 2.2.2 4-1.3 4.1-3.5-.6.8-1.8 1.1-3.1.4-1.6-.9-3.7-.5-4.8 1z" fill="#fbfaf7"/><path d="M9.6 19.2 15 21.6l-5.4 2.4c-.6.3-1.3-.2-1.3-.9v-3c0-.7.7-1.2 1.3-.9zM22.4 19.2 17 21.6l5.4 2.4c.6.3 1.3-.2 1.3-.9v-3c0-.7-.7-1.2-1.3-.9z" fill="#fbfaf7"/><rect x="14.3" y="20.2" width="3.4" height="2.8" rx="1" fill="#e2b33c"/></svg>Alfred · runs on your computer</span><a class="link" href="https://github.com/woustachemax/alfred">Code on GitHub <span class="arrow">→</span></a></div></footer>
+
+<script>
+const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const fine = matchMedia('(hover: hover) and (pointer: fine)').matches;
+const $ = s => document.querySelector(s);
+const wait = ms => new Promise(r => setTimeout(r, reduce ? 0 : ms));
+
+// ---------- page entrance (once) ----------
+requestAnimationFrame(() => requestAnimationFrame(() => document.body.classList.add('ready')));
+const nav = $('#nav');
+addEventListener('scroll', () => nav.classList.toggle('scrolled', scrollY > 8), { passive: true });
+
+// ---------- copy: icon swap ----------
+document.querySelectorAll('[data-copy]').forEach(btn => btn.addEventListener('click', async () => {
+  try { await navigator.clipboard.writeText($('#' + btn.dataset.copy).textContent.trim()); } catch {}
+  btn.classList.add('done');
+  clearTimeout(btn.t); btn.t = setTimeout(() => btn.classList.remove('done'), 1600);
+}));
+
+// ---------- hero word swap ----------
+$('#swap').style.width = $('#swap').firstElementChild.offsetWidth + 'px';
+if (!reduce) {
+  const swap = $('#swap'), words = [...swap.children];
+  let i = 0;
+  const fit = () => (swap.style.width = words[i].offsetWidth + 'px');
+  fit(); addEventListener('resize', fit);
+  setInterval(() => {
+    if (document.hidden) return;
+    const cur = words[i]; i = (i + 1) % words.length; const next = words[i];
+    cur.classList.remove('on'); cur.classList.add('out');
+    next.classList.remove('out'); next.classList.add('on');
+    fit();
+    setTimeout(() => cur.classList.remove('out'), 360);
+  }, 2200);
+}
+
+// ---------- hero demo ----------
+const PAYMENTS = [
+  ['2026-12-08', 'Ramesh Kumar', 4500, '334455667788'],
+  ['2026-12-08', 'Sita Traders', 12000, '998877665544'],
+  ['2026-12-09', 'Mohan Lal', 750, '112233445566']
+];
+const inr = n => '₹' + n.toLocaleString('en-IN');
+const thread = $('#thread'), rows = $('#rows'), statusEl = $('#status'), total = $('#total');
+let run = 0;
+
+function trim() { while (thread.scrollHeight > thread.clientHeight + 2 && thread.children.length > 1) thread.firstElementChild.remove(); }
+function show(el) {
+  thread.appendChild(el); trim();
+  if (reduce) el.classList.add('in'); else requestAnimationFrame(() => requestAnimationFrame(() => el.classList.add('in')));
+  return el;
+}
+
+function bubble({ who, text, out, alfred, shot, stream }) {
+  const b = document.createElement('div');
+  b.className = 'bubble enter' + (out ? ' out' : '') + (alfred ? ' alfred' : '') + (shot ? ' shot' : '');
+  if (shot) {
+    b.innerHTML = `<span class="who" style="padding:3px 6px 2px">${who}</span><div class="receipt">Paid to Mohan Lal<b>₹750</b>UPI ref 112233445566<br><span class="ok">● Payment successful</span><br>9 Dec 2026, 10:42 am</div>`;
+    return b;
+  }
+  if (!out) { const w = document.createElement('span'); w.className = 'who'; w.textContent = who; b.appendChild(w); }
+  if (stream) {
+    for (const part of text.split(/(\s+)/)) {
+      if (/^\s+$/.test(part)) { b.appendChild(document.createTextNode(part)); continue; }
+      const s = document.createElement('span'); s.className = reduce ? 'w on' : 'w'; s.textContent = part; b.appendChild(s);
+    }
+  } else b.appendChild(document.createTextNode(text));
+  return b;
+}
+
+async function streamWords(b, id) {
+  for (const w of b.querySelectorAll('.w')) { if (id !== run) return; w.classList.add('on'); await wait(45); }
+}
+
+function setStatus(typing) {
+  const [members, label] = statusEl.children;
+  members.classList.toggle('on', !typing); label.classList.toggle('on', typing);
+}
+
+async function think(lines, id) {
+  const t = document.createElement('div');
+  t.className = 'thinking enter';
+  t.innerHTML = lines.map((l, i) => `<span class="${i === 0 ? 'on' : ''}">${l}</span>`).join('');
+  show(t); setStatus(true);
+  const spans = [...t.children];
+  for (let i = 1; i < spans.length; i++) {
+    await wait(900); if (id !== run) return;
+    spans[i - 1].classList.remove('on'); spans[i - 1].classList.add('gone'); spans[i].classList.add('on');
+  }
+  await wait(800);
+  t.remove(); setStatus(false);
+}
+
+function buildRows() {
+  rows.innerHTML = PAYMENTS.map((p, r) => `<tr>${[p[0], p[1], inr(p[2]), p[3]].map((v, c) =>
+    `<td class="${c >= 2 ? 'num' : ''}"><span class="cell"><span class="sk" style="--w:${[78, 66, 54, 86][c] - r * 6}%"></span><span class="val">${v}</span></span></td>`).join('')}</tr>`).join('');
+}
+
+// Counter: one drum per digit; commas and ₹ stay put.
+function buildCounter(text) {
+  total.innerHTML = ''; total.classList.remove('spun');
+  for (const ch of text) {
+    if (!/\d/.test(ch)) { const s = document.createElement('span'); s.textContent = ch; if (ch !== '₹') s.className = 'sep'; total.appendChild(s); continue; }
+    const d = document.createElement('span'); d.className = 'd'; d.dataset.target = ch;
+    // first cell is blank, so the total starts empty and rolls in
+    d.innerHTML = '<span><i>&nbsp;</i>' + '0123456789'.split('').map(n => `<i>${n}</i>`).join('') + '</span>';
+    total.appendChild(d);
+  }
+  total.setAttribute('aria-label', text);
+}
+function spinCounter() {
+  [...total.querySelectorAll('.d')].forEach((d, i) => {
+    const strip = d.firstElementChild;
+    strip.style.transitionDelay = (reduce ? 0 : i * 70) + 'ms';
+    strip.style.transform = `translateY(-${(Number(d.dataset.target) + 1) * 100 / 11}%)`;
+  });
+  total.classList.add('spun');
+}
+
+async function play() {
+  const id = ++run;
+  thread.innerHTML = ''; buildRows(); setStatus(false);
+  $('#check').classList.remove('on'); $('#toast').classList.remove('on');
+  buildCounter(inr(PAYMENTS.reduce((t, p) => t + p[2], 0)));
+
+  const step = async (ms, fn) => { await wait(ms); if (id !== run) throw 0; return fn(); };
+  try {
+    await step(500, () => show(bubble({ who: 'Priya', text: "Today's payments:\nRamesh Kumar ₹4,500 · ref 334455667788\nSita Traders ₹12,000 · ref 998877665544" })));
+    await step(1100, () => show(bubble({ who: 'Raj', shot: true })));
+    await step(1100, () => show(bubble({ who: 'You', out: true, text: 'Alfred, add these to the payments sheet' })));
+    await step(500, () => think(['Reading Raj’s screenshot…', 'Matching 3 payments…', 'Writing to UPI Payments.xlsx…'], id));
+    if (id !== run) return;
+    for (const tr of rows.children) await step(160, () => tr.classList.add('filled'));
+    await step(300, () => { spinCounter(); $('#toast').classList.add('on'); });
+    const reply = show(bubble({ who: 'Alfred', alfred: true, stream: true, text: 'Added 3 payments (₹17,250) to UPI Payments.xlsx ✓' }));
+    await streamWords(reply, id);
+    await step(500, () => $('#check').classList.add('on'));
+    await step(900, () => { $('#toast').classList.remove('on'); [...rows.children].forEach(tr => tr.classList.add('settled')); });
+    await step(900, () => show(bubble({ who: 'Raj', text: 'Alfred who did we pay the most this week?' })));
+    await step(400, () => think(['Adding up by payee…'], id));
+    if (id !== run) return;
+    const r2 = show(bubble({ who: 'Alfred', alfred: true, stream: true, text: 'Sita Traders: ₹12,000 of ₹17,250 total.' }));
+    await streamWords(r2, id);
+  } catch {}
+}
+
+buildRows(); buildCounter(inr(17250));
+// Play the demo when it's actually on screen.
+new IntersectionObserver((es, io) => { if (es[0].isIntersecting) { io.disconnect(); play(); } }, { threshold: 0.35 }).observe($('#demo'));
+$('#replay').addEventListener('click', play);
+
+// ---------- 3D tilt with glare (mouse only) ----------
+if (fine && !reduce) {
+  const stage = $('#stage'), demo = $('#demo');
+  stage.addEventListener('pointermove', e => {
+    const r = stage.getBoundingClientRect();
+    const x = (e.clientX - r.left) / r.width - 0.5, y = (e.clientY - r.top) / r.height - 0.5;
+    demo.style.transition = 'transform 120ms linear';
+    demo.style.transform = `rotateY(${x * 5}deg) rotateX(${-y * 4}deg)`;
+    stage.style.setProperty('--gx', (x + 0.5) * 100 + '%'); stage.style.setProperty('--gy', (y + 0.5) * 100 + '%');
+    stage.classList.add('tilting');
+  });
+  stage.addEventListener('pointerleave', () => { demo.style.transition = ''; demo.style.transform = ''; stage.classList.remove('tilting'); });
+}
+
+// ---------- tabs: sliding pill + card resize ----------
+const PANELS = [
+  { title: 'Payments into Excel', body: 'Forward the day’s UPI payments as text or screenshots. Alfred adds one row each, with date, payee, amount, reference and who reported it.',
+    points: ['Matches your sheet’s existing columns', 'Keeps reference numbers exactly as written', 'Confirms the exact amount it added'],
+    chat: [['Priya', 'Paid Anil Electricals ₹2,000 today, ref 556677889900'], ['You', 'Alfred add that', 1], ['Alfred', 'Added 1 payment (₹2,000) to UPI Payments.xlsx ✓', 0, 1]] },
+  { title: 'Receipts and bills', body: 'Send a photo of a bill or a payment screenshot. Alfred reads it on your computer and files it in the right sheet.',
+    points: ['Reads payee, amount, date and UTR', 'Asks when something is unreadable', 'Never invents a missing value'],
+    chat: [['You', '📷 bill_photo.jpg\nAlfred log this under office expenses', 1], ['Alfred', 'Added Sharma Stationers, ₹1,340 (8 Dec) to Office Expenses.xlsx ✓', 0, 1]] },
+  { title: 'Answers with exact numbers', body: 'Ask about anything in your sheets. Totals, counts and “who the most” are calculated by code from the sheet, so the number is right, not a guess.',
+    points: ['Totals by person, by date range, by anything', 'Works across any sheet in your folder', 'Says which file it used'],
+    chat: [['Raj', 'Alfred how much did we pay Sita Traders in November?'], ['Alfred', 'Sita Traders, November: ₹48,500 across 6 payments.', 0, 1]] },
+  { title: 'Orders, stock and lists', body: 'Any list your team keeps on WhatsApp can become a proper sheet: orders, deliveries, stock counts, who came in today.',
+    points: ['Creates a new sheet when needed', 'One row per item, with sensible columns', 'Notes and text files too'],
+    chat: [['Meera', 'Orders today: 12 boxes to Patel Stores, 5 to Gupta Mart'], ['Meera', 'Alfred add to orders'], ['Alfred', 'Added 2 orders (17 boxes) to Orders.xlsx ✓', 0, 1]] },
+  { title: 'It remembers how you work', body: 'Tell Alfred once where things go and what names mean. It remembers in every chat, and you can see and remove what it remembers from the dashboard.',
+    points: ['Remembers files, people and habits', 'Shared across WhatsApp and Telegram', 'Everything it remembers is visible to you'],
+    chat: [['You', 'Alfred remember: supplier payments go in Suppliers.xlsx', 1], ['Alfred', 'Got it. Supplier payments go in Suppliers.xlsx from now on.', 0, 1]] }
+];
+const tabsEl = $('#tabs'), indicator = $('#indicator'), box = $('#panelBox'), swapEl = $('#panelSwap');
+const esc = s => s.replace(/[&<>]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c]));
+function panelHTML(p) {
+  return `<div class="panel"><div><h3>${p.title}</h3><p>${p.body}</p><ul>${p.points.map(x => `<li>${x}</li>`).join('')}</ul></div>
+    <div class="mini">${p.chat.map(([who, text, out, al]) => `<div class="bubble${out ? ' out' : ''}${al ? ' alfred' : ''}">${out ? '' : `<span class="who">${who}</span>`}${esc(text)}</div>`).join('')}</div></div>`;
+}
+function moveIndicator(btn, instant) {
+  if (instant) indicator.style.transition = 'none';
+  indicator.style.width = btn.offsetWidth + 'px';
+  indicator.style.transform = `translateX(${btn.offsetLeft}px)`;
+  if (instant) { void indicator.offsetWidth; indicator.style.transition = ''; }
+}
+let tabTimer = null;
+function selectTab(i, instant) {
+  const btns = [...tabsEl.querySelectorAll('button')];
+  btns.forEach((b, j) => b.setAttribute('aria-selected', String(j === i)));
+  moveIndicator(btns[i], instant);
+  clearTimeout(tabTimer);
+  if (instant || reduce) { swapEl.innerHTML = panelHTML(PANELS[i]); box.style.height = ''; return; }
+  // Lock the current height, blur the old content out, then grow/shrink to the new content.
+  box.style.height = box.offsetHeight + 'px';
+  swapEl.classList.add('leaving');
+  tabTimer = setTimeout(() => {
+    swapEl.innerHTML = panelHTML(PANELS[i]);
+    box.style.height = swapEl.offsetHeight + 'px';
+    swapEl.classList.remove('leaving');
+    tabTimer = setTimeout(() => (box.style.height = ''), 500);
+  }, 180);
+}
+tabsEl.addEventListener('click', e => { const b = e.target.closest('button'); if (b) selectTab(Number(b.dataset.tab)); });
+tabsEl.addEventListener('keydown', e => {
+  if (e.key !== 'ArrowRight' && e.key !== 'ArrowLeft') return;
+  const btns = [...tabsEl.querySelectorAll('button')], cur = btns.findIndex(b => b.getAttribute('aria-selected') === 'true');
+  const n = (cur + (e.key === 'ArrowRight' ? 1 : -1) + btns.length) % btns.length;
+  btns[n].focus(); selectTab(n);
+});
+selectTab(0, true);
+addEventListener('resize', () => moveIndicator(tabsEl.querySelector('[aria-selected="true"]'), true));
+
+// ---------- privacy toggle + data flow ----------
+const toggle = $('#toggle'), flow = $('#flow'), verdict = $('#verdict');
+function layoutPackets() {
+  const w = flow.clientWidth - 20;
+  flow.style.setProperty('--mid', (w / 3) + 'px');
+  flow.style.setProperty('--far', (w * 2 / 3) + 'px');
+}
+function setMode(local) {
+  toggle.setAttribute('aria-checked', String(local));
+  flow.classList.toggle('local', local);
+  document.querySelectorAll('.switch-row .lbl').forEach(l => l.classList.toggle('on', (l.dataset.mode === 'local') === local));
+  verdict.children[0].classList.toggle('on', local); verdict.children[1].classList.toggle('on', !local);
+}
+toggle.addEventListener('click', () => setMode(toggle.getAttribute('aria-checked') !== 'true'));
+document.querySelectorAll('.switch-row .lbl').forEach(l => l.addEventListener('click', () => setMode(l.dataset.mode === 'local')));
+layoutPackets(); addEventListener('resize', layoutPackets);
+
+// ---------- setup steps: tick once, in order, when seen ----------
+new IntersectionObserver((es, io) => {
+  if (!es[0].isIntersecting) return; io.disconnect();
+  document.querySelectorAll('.step').forEach((s, i) => setTimeout(() => s.classList.add('done'), reduce ? 0 : 250 + i * 350));
+}, { threshold: 0.5 }).observe($('#steps'));
+
+// ---------- FAQ accordion ----------
+document.querySelectorAll('.q > button').forEach(b => b.addEventListener('click', () => {
+  const q = b.parentElement, open = !q.classList.contains('open');
+  q.classList.toggle('open', open); b.setAttribute('aria-expanded', String(open));
+}));
+</script>
+</body>
+</html>
