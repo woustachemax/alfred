@@ -12,9 +12,17 @@ const agent = require('./agent');
 const PUBLIC_DIR = path.join(__dirname, '..', 'public');
 let channels = {};
 
+// Sent with every response. They matter once the dashboard is reachable from the internet.
+const SECURITY_HEADERS = {
+  'X-Content-Type-Options': 'nosniff',
+  'X-Frame-Options': 'DENY',
+  'Referrer-Policy': 'no-referrer',
+  'Cache-Control': 'no-store'
+};
+
 function send(res, code, body, headers = {}) {
   const isJson = typeof body !== 'string';
-  res.writeHead(code, { 'Content-Type': isJson ? 'application/json' : 'text/plain', ...headers });
+  res.writeHead(code, { ...SECURITY_HEADERS, 'Content-Type': isJson ? 'application/json' : 'text/plain', ...headers });
   res.end(isJson ? JSON.stringify(body) : body);
 }
 
@@ -61,7 +69,9 @@ async function state() {
     activity: tools.recentActivity(60),
     memories: tools.memories(),
     files: workspaceFiles(),
-    platform: process.platform
+    platform: process.platform,
+    docker: config.IN_DOCKER,
+    pinned: Object.keys(config.pinned()).filter(k => k !== 'adminToken')
   };
 }
 
@@ -92,11 +102,13 @@ async function handleAdmin(req, res, url) {
     }
 
     case 'POST /pick-folder': {
+      if (config.IN_DOCKER) return send(res, 200, { path: null });
       const p = await osascript('POSIX path of (choose folder with prompt "Pick the folder Alfred may use")');
       return send(res, 200, { path: p ? p.replace(/\/$/, '') : null });
     }
 
     case 'POST /open-folder': {
+      if (config.IN_DOCKER) return send(res, 200, { ok: false });
       const opener = { darwin: 'open', win32: 'explorer' }[process.platform] || 'xdg-open';
       execFile(opener, [tools.workspace()], () => {});
       return send(res, 200, { ok: true });
@@ -149,8 +161,13 @@ function start(chs) {
     const url = new URL(req.url, 'http://x');
     try {
       if (url.pathname.startsWith('/api/admin/')) return await handleAdmin(req, res, url);
+      // For Docker / load balancer health checks. Says nothing private.
+      if (url.pathname === '/healthz') {
+        const ollama = await llm.status();
+        return send(res, 200, { ok: true, ollama: ollama.ok });
+      }
       if (url.pathname === '/' || url.pathname === '/index.html') {
-        res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-cache' });
+        res.writeHead(200, { ...SECURITY_HEADERS, 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-cache' });
         return res.end(fs.readFileSync(path.join(PUBLIC_DIR, 'index.html')));
       }
       return send(res, 404, 'not found');

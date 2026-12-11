@@ -64,6 +64,32 @@ Local models are smaller than cloud ones, so Alfred doesn't rely on the model's 
 Delete it to reset Alfred. Your sheets live in the folder you picked. Keep the dashboard
 link private, because anyone with it can change your settings.
 
+## Running it on a server (Docker)
+
+Alfred and Ollama can run together on any Linux server or VPS, so Alfred stays online without
+your laptop. Everything still stays on a machine you control.
+
+```
+cp .env.example .env          # pick MODEL, and DOMAIN for HTTPS
+docker compose up -d          # first start downloads the model, so give it a few minutes
+docker compose logs alfred    # prints the dashboard link with its token
+```
+
+- **On the web, with HTTPS:** point your domain's DNS at the server, set `DOMAIN` in `.env`, then
+  run `docker compose --profile https up -d`. Caddy gets a certificate and serves the dashboard at
+  `https://<your domain>`. Ports 80 and 443 must be open.
+- **Without a domain:** the dashboard listens on `127.0.0.1:4747` on the server only. Reach it
+  with `ssh -L 4747:localhost:4747 <server>`. Setting `ALFRED_BIND=0.0.0.0` publishes it over
+  plain HTTP, which isn't recommended because the dashboard token would travel unencrypted.
+- **Sheets** live in `./workspace` next to `docker-compose.yml`. Settings, chats and the WhatsApp
+  link are in the `alfred-data` volume, and models are in the `ollama` volume.
+- **Models:** with 8 GB of RAM and no GPU, use `qwen2.5:3b`. With 16 GB or more, `llama3.1:8b` is
+  more reliable. You can download others from the dashboard later. For an NVIDIA GPU, uncomment the
+  `deploy` block in `docker-compose.yml`.
+- Ollama is never exposed outside Docker's internal network, because it has no login of its own.
+- `GET /healthz` reports whether Alfred is up and can reach Ollama. It needs no token.
+- **Update:** `git pull && docker compose up -d --build`.
+
 ## Running it all the time (optional)
 
 ```

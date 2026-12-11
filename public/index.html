@@ -99,11 +99,14 @@ function render(reset) {
 
   app.innerHTML = `
   <h1 style="display:flex;align-items:center;gap:12px"><svg style="width:34px;height:34px" viewBox="0 0 32 32" aria-hidden="true"><rect x=".5" y=".5" width="31" height="31" rx="8.5" fill="#191917" stroke="rgba(255,255,255,.14)"/><path d="M8 9.6c1.9-2.3 4.9-3.5 8-3.5s6.1 1.2 8 3.5c-2.2-.9-4.9-1.3-8-1.3s-5.8.4-8 1.3z" fill="#fbfaf7" opacity=".9"/><path d="M16 13.4c-1.1-1.5-3.2-1.9-4.8-1-1.3.7-2.5.4-3.1-.4.1 2.2 1.9 3.7 4.1 3.5 1.6-.1 2.9-.9 3.8-1.8.9.9 2.2 1.7 3.8 1.8 2.2.2 4-1.3 4.1-3.5-.6.8-1.8 1.1-3.1.4-1.6-.9-3.7-.5-4.8 1z" fill="#fbfaf7"/><path d="M9.6 19.2 15 21.6l-5.4 2.4c-.6.3-1.3-.2-1.3-.9v-3c0-.7.7-1.2 1.3-.9zM22.4 19.2 17 21.6l5.4 2.4c.6.3 1.3-.2 1.3-.9v-3c0-.7-.7-1.2-1.3-.9z" fill="#fbfaf7"/><rect x="14.3" y="20.2" width="3.4" height="2.8" rx="1" fill="#e2b33c"/></svg>Alfred</h1>
-  <p class="sub">Your private assistant on WhatsApp and Telegram. Add it to a group, send it a list of payments or a screenshot, and it puts them in your Excel sheet. It runs on this computer with a local AI model, so your messages and files never go to anyone's cloud.</p>
+  <p class="sub">Your private assistant on WhatsApp and Telegram. Add it to a group, send it a list of payments or a screenshot, and it puts them in your Excel sheet. It runs ${S.docker ? 'on your own server' : 'on this computer'} with a local AI model, so your messages and files never go to anyone's cloud.</p>
 
   <section>
     <h2><span class="step ${brainOk ? 'done' : ''}">${brainOk ? '✓' : 1}</span> Alfred's brain</h2>
-    ${!S.ollama.ok ? `
+    ${!S.ollama.ok && S.docker ? `
+      <p class="hint">Alfred can't reach its Ollama container yet. It usually needs a few seconds after the server starts.</p>
+      <p class="muted">${esc(S.ollama.detail || '')}</p>
+      <button class="primary" onclick="refresh()">Check again</button>` : !S.ollama.ok ? `
       <p class="hint">Alfred thinks with <b>Ollama</b>, a free app that runs AI models on your own computer.</p>
       <p>1. Download and install it from <a href="https://ollama.com/download" target="_blank">ollama.com/download</a><br>2. Open the Ollama app once.<br>3. Come back here and click <i>Check again</i>.</p>
       <button class="primary" onclick="refresh()">Check again</button>` : `
@@ -124,7 +127,7 @@ function render(reset) {
           </div>`;
         }).join('')}
       </div>
-      ${installed.length ? `<details style="margin-top:10px"><summary class="muted">Other models on this computer</summary>
+      ${installed.length ? `<details style="margin-top:10px"><summary class="muted">Other models on this ${S.docker ? 'server' : 'computer'}</summary>
         <div class="row" style="margin-top:8px"><select id="otherModel">${installed.map(n => `<option ${n === c.model ? 'selected' : ''}>${esc(n)}</option>`).join('')}</select>
         <button onclick="save({model: val('otherModel')})">Use for chat</button><button onclick="save({visionModel: val('otherModel')})">Use for images</button></div></details>` : ''}
       ${!c.visionModel ? '<p class="muted" style="margin-top:10px">Tip: download an image model too, so Alfred can read payment screenshots and receipts.</p>' : ''}`}
@@ -133,10 +136,12 @@ function render(reset) {
   <section>
     <h2><span class="step done">✓</span> Alfred's folder</h2>
     <p class="hint">Alfred can only touch files in this one folder: your Excel sheets, notes and lists. Put existing sheets here if you want it to update them.</p>
+    ${S.docker ? `<div class="row"><code style="flex:1">workspace/</code></div>
+      <p class="muted" style="margin:8px 0 0">This is the <code>workspace</code> folder next to <code>docker-compose.yml</code> on the server. Copy sheets in or out of it there.</p>` : `
     <div class="row"><code style="flex:1">${esc(c.workspace)}</code>
       ${S.platform === 'darwin' ? '<button onclick="browse()">Change…</button>' : ''}
-      <button onclick="api('POST','/open-folder')">Open folder</button></div>
-    ${S.platform !== 'darwin' ? `<div class="row" style="margin-top:8px"><input type="text" id="ws" placeholder="Folder path"><button onclick="save({workspace: val('ws')})">Change</button></div>` : ''}
+      <button onclick="api('POST','/open-folder')">Open folder</button></div>`}
+    ${!S.docker && !S.pinned.includes('workspace') && S.platform !== 'darwin' ? `<div class="row" style="margin-top:8px"><input type="text" id="ws" placeholder="Folder path"><button onclick="save({workspace: val('ws')})">Change</button></div>` : ''}
     <p class="muted" style="margin:10px 0 0">${S.files.length ? 'Inside: ' + S.files.slice(0, 12).map(esc).join(' · ') + (S.files.length > 12 ? ' …' : '') : 'Empty for now. Alfred will create sheets here as needed.'}</p>
   </section>
 
@@ -183,8 +188,8 @@ function render(reset) {
   <section>
     <details><summary><b>Settings</b></summary>
       <label class="f">Assistant's name (what people call it in groups)</label><input type="text" id="aName" value="${esc(c.assistantName)}">
-      <label class="f">Ollama address</label><input type="text" id="oUrl" value="${esc(c.ollamaUrl)}">
-      <div class="row" style="margin-top:10px"><button class="primary" onclick="save({assistantName: val('aName') || 'Alfred', ollamaUrl: val('oUrl')})">Save</button></div>
+      <label class="f">Ollama address${S.pinned.includes('ollamaUrl') ? ' <span class="muted">(set by the server)</span>' : ''}</label><input type="text" id="oUrl" value="${esc(c.ollamaUrl)}" ${S.pinned.includes('ollamaUrl') ? 'disabled' : ''}>
+      <div class="row" style="margin-top:10px"><button class="primary" onclick="save(S.pinned.includes('ollamaUrl') ? {assistantName: val('aName') || 'Alfred'} : {assistantName: val('aName') || 'Alfred', ollamaUrl: val('oUrl')})">Save</button></div>
     </details>
   </section>`;
 
@@ -199,7 +204,7 @@ function dot(st) { return { connected:'ok', scan:'warn', connecting:'warn', erro
 function whatsappTab() {
   const c = S.config.whatsapp, st = S.channels.whatsapp;
   return `
-    <p class="hint">Alfred links to WhatsApp the same way WhatsApp Web does. Messages go straight between your phone and this computer.</p>
+    <p class="hint">Alfred links to WhatsApp the same way WhatsApp Web does. Messages go straight between your phone and this ${S.docker ? 'server' : 'computer'}.</p>
     <div class="radio ${c.mode === 'dedicated' ? 'on' : ''}" onclick="save({whatsapp:{mode:'dedicated'}})">
       <input type="radio" ${c.mode === 'dedicated' ? 'checked' : ''}><div><b>A spare number just for Alfred</b> <span class="chip">recommended</span>
       <div class="muted">Like having an assistant with its own phone. Save it as "Alfred", add it to groups, and allowed people can message it directly.</div></div></div>

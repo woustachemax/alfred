@@ -1,0 +1,88 @@
+# Alfred + Ollama on one server.
+#
+#   docker compose up -d                      # dashboard on http://localhost:4747
+#   DOMAIN=alfred.example.com docker compose --profile https up -d
+#                                             # public HTTPS via Caddy on ports 80/443
+#   docker compose logs alfred                # shows the dashboard link with its token
+#
+# Settings go in a .env file next to this one (see .env.example).
+
+services:
+  ollama:
+    image: ollama/ollama:latest
+    restart: unless-stopped
+    volumes:
+      - ollama:/root/.ollama
+    environment:
+      - OLLAMA_KEEP_ALIVE=${OLLAMA_KEEP_ALIVE:-30m}
+    # Ollama has no login of its own, so it is never published outside Docker's network.
+    healthcheck:
+      test: ["CMD", "ollama", "list"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+    # NVIDIA GPU: install the NVIDIA Container Toolkit, then uncomment.
+    # deploy:
+    #   resources:
+    #     reservations:
+    #       devices:
+    #         - driver: nvidia
+    #           count: all
+    #           capabilities: [gpu]
+
+  # Downloads the models once, then exits. Re-runs are quick when they are already there.
+  ollama-pull:
+    image: ollama/ollama:latest
+    depends_on:
+      ollama:
+        condition: service_healthy
+    environment:
+      - OLLAMA_HOST=http://ollama:11434
+      - MODELS=${MODEL:-qwen2.5:3b} ${VISION_MODEL:-}
+    entrypoint: ["/bin/sh", "-c", "for m in $$MODELS; do echo \"Pulling $$m\"; ollama pull \"$$m\" || exit 1; done"]
+    restart: "no"
+
+  alfred:
+    build: .
+    image: alfred:latest
+    restart: unless-stopped
+    depends_on:
+      ollama:
+        condition: service_healthy
+    environment:
+      - OLLAMA_URL=http://ollama:11434
+      - MODEL=${MODEL:-qwen2.5:3b}
+      - VISION_MODEL=${VISION_MODEL:-}
+      - ADMIN_TOKEN=${ADMIN_TOKEN:-}
+      - PUBLIC_URL=${PUBLIC_URL:-}
+      - DOMAIN=${DOMAIN:-}
+      - TELEGRAM_BOT_TOKEN=${TELEGRAM_BOT_TOKEN:-}
+      - OWNER_IDS=${OWNER_IDS:-}
+    volumes:
+      - alfred-data:/data
+      - ./workspace:/workspace
+    ports:
+      # Local only by default. Set ALFRED_BIND=0.0.0.0 to open plain HTTP to the
+      # network, or better, use the https profile below.
+      - "${ALFRED_BIND:-127.0.0.1}:${ALFRED_PORT:-4747}:4747"
+
+  caddy:
+    image: caddy:2-alpine
+    profiles: ["https"]
+    restart: unless-stopped
+    depends_on:
+      - alfred
+    command: caddy reverse-proxy --from ${DOMAIN:-localhost} --to alfred:4747
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    volumes:
+      - caddy-data:/data
+      - caddy-config:/config
+
+volumes:
+  ollama:
+  alfred-data:
+  caddy-data:
+  caddy-config:

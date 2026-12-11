@@ -1,0 +1,11 @@
+node_modules
+data
+workspace
+.env
+.git
+site
+*.command
+install.sh
+Dockerfile
+docker-compose*.yml
+Caddyfile

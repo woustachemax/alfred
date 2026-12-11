@@ -20,7 +20,7 @@ async function main() {
   }
 
   // If Ollama is installed but not running, start it so non-technical users don't have to.
-  if (!(await llm.status()).ok) {
+  if (!config.IN_DOCKER && !(await llm.status()).ok) {
     try {
       spawn('ollama', ['serve'], { detached: true, stdio: 'ignore' }).on('error', () => {}).unref();
     } catch {}
@@ -31,8 +31,9 @@ async function main() {
   }
 
   const host = cfg.host === '0.0.0.0' ? 'localhost' : cfg.host;
-  const link = `http://${host}:${cfg.port}/#token=${cfg.adminToken}`;
-  console.log('\n  Alfred is running on this computer.');
+  const origin = (process.env.PUBLIC_URL || (process.env.DOMAIN && `https://${process.env.DOMAIN}`) || `http://${host}:${cfg.port}`).replace(/\/+$/, '');
+  const link = `${origin}/#token=${cfg.adminToken}`;
+  console.log(config.IN_DOCKER ? '\n  Alfred is running.' : '\n  Alfred is running on this computer.');
   console.log(`  Open your dashboard: ${link}\n`);
 
   if (!process.env.NO_OPEN && process.stdout.isTTY) {

@@ -27,7 +27,12 @@ async function call(path, body, { timeoutMs = 600000 } = {}) {
     if (!r.ok) throw new Error(j.error || `Ollama answered ${r.status}`);
     return j;
   } catch (err) {
-    if (err.cause && err.cause.code === 'ECONNREFUSED') throw new Error('Ollama isn\'t running. Open the Ollama app (or run `ollama serve`).');
+    const code = err.cause && err.cause.code;
+    if (['ECONNREFUSED', 'ENOTFOUND', 'EAI_AGAIN', 'ECONNRESET'].includes(code)) {
+      throw new Error(config.IN_DOCKER
+        ? `Can't reach Ollama at ${base()}. Check the ollama container: docker compose logs ollama`
+        : 'Ollama isn\'t running. Open the Ollama app (or run `ollama serve`).');
+    }
     throw err;
   } finally {
     clearTimeout(t);
